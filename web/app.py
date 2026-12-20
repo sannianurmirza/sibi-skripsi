@@ -134,6 +134,10 @@ async def ws_realtime(websocket: WebSocket):
                 elif mtype == "reset":
                     session.reset_buffers()
                     await websocket.send_json({"type": "reset_ack"})
+                elif mtype == "manual_record":
+                    n_f = int(payload.get("target_frames", 36))
+                    session.start_manual_record(n_f)
+                    await websocket.send_json({"type": "manual_record_ack", "target_frames": n_f})
                 continue
 
             raw_bytes = msg.get("bytes")

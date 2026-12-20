@@ -789,6 +789,7 @@
           <div class="controls-row">
             <button class="btn btn-primary" id="btn-start-cam">Mulai Kamera</button>
             <button class="btn btn-danger" id="btn-stop-cam" disabled>Hentikan</button>
+            <button class="btn" id="btn-manual-rec" disabled>Rekam Manual (~2.2 dtk)</button>
             <button class="btn" id="btn-reset-buf" disabled>Reset Buffer</button>
           </div>
 
@@ -1192,6 +1193,7 @@
       const mapState = {
         idle: ['idle', 'Menunggu Isyarat'],
         recording: ['recording', `Merekam Isyarat (${msg.buffer_len} frame)`],
+        manual_recording: ['recording', `Rekam Manual (${msg.buffer_len}/${msg.buffer_target})`],
         detecting: ['detecting', `Mendeteksi (${msg.buffer_len}/${msg.buffer_target})`],
         cooldown: ['cooldown', 'Jeda Singkat...'],
         warming: ['idle', `Menyiapkan Buffer (${msg.buffer_len}/${msg.buffer_target})`],
@@ -1240,6 +1242,7 @@
         waitingReply = false;
         $('btn-start-cam').disabled = true;
         $('btn-stop-cam').disabled = false;
+        $('btn-manual-rec').disabled = false;
         $('btn-reset-buf').disabled = false;
         sendConfig();
         requestAnimationFrame(captureAndSend);
@@ -1290,6 +1293,7 @@
       $('rt-placeholder').style.display = 'flex';
       $('btn-start-cam').disabled = false;
       $('btn-stop-cam').disabled = true;
+      $('btn-manual-rec').disabled = true;
       $('btn-reset-buf').disabled = true;
       $('rt-fps').textContent = 'FPS: —';
       $('rt-state-text').textContent = 'Siap';
@@ -1299,6 +1303,11 @@
     // Event listeners Real-Time
     $('btn-start-cam').addEventListener('click', startCamera);
     $('btn-stop-cam').addEventListener('click', stopCamera);
+    $('btn-manual-rec').addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'manual_record', target_frames: 36 }));
+      }
+    });
     $('btn-reset-buf').addEventListener('click', () => {
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'reset' }));

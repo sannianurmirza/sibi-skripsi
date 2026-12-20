@@ -501,19 +501,25 @@ class RealtimeSession:
         self.mirror: bool = False
         self.commit_source: str = "d01_dup"  # 'd01_dup', 'a00_pad', atau 'agree'
 
-        # Parameter Auto-Segmentation
-        self.min_segment_frames = 10
+        # Parameter Auto-Segmentation (dikalibrasi ke distribusi gerak 29 kata, termasuk kata halus spt pak/ibu/saya/pulpen)
+        self.min_segment_frames = 8
         self.max_segment_frames = 60
-        self.end_patience_frames = 6
-        self.motion_start_thresh = 0.014
-        self.motion_stop_thresh = 0.009
+        self.end_patience_frames = 8
+        self.motion_start_thresh = 0.0055
+        self.motion_stop_thresh = 0.0032
         self.preroll: deque[tuple[np.ndarray, np.ndarray]] = deque(maxlen=4)
         self.segment_vecs: list[np.ndarray] = []
         self.segment_comps: list[np.ndarray] = []
-        self.state: str = "idle"  # idle | recording | cooldown
+        self.state: str = "idle"  # idle | recording | cooldown | manual_recording
         self.still_frames: int = 0
         self.active_streak: int = 0
         self.cooldown_frames: int = 0
+
+        # Mode Rekam Manual sekali tekan (~2.5 detik)
+        self.manual_target_frames: int = 36
+        self.manual_active: bool = False
+        self.manual_vecs: list[np.ndarray] = []
+        self.manual_comps: list[np.ndarray] = []
 
         # Parameter Sliding Window
         self.window_size = 32
@@ -542,10 +548,21 @@ class RealtimeSession:
         if "commit_source" in cfg and cfg["commit_source"] in ("d01_dup", "a00_pad", "agree"):
             self.commit_source = cfg["commit_source"]
 
+    def start_manual_record(self, target_frames: int = 36) -> None:
+        self.reset_buffers()
+        self.manual_target_frames = max(12, min(60, int(target_frames)))
+        self.manual_active = True
+        self.manual_vecs.clear()
+        self.manual_comps.clear()
+        self.state = "manual_recording"
+
     def reset_buffers(self) -> None:
         self.preroll.clear()
         self.segment_vecs.clear()
         self.segment_comps.clear()
+        self.manual_active = False
+        self.manual_vecs.clear()
+        self.manual_comps.clear()
         self.state = "idle"
         self.still_frames = 0
         self.active_streak = 0
@@ -634,7 +651,22 @@ class RealtimeSession:
         buffer_len = 0
         buffer_target = self.max_segment_frames
 
-        if self.mode == "auto_segment":
+        if self.manual_active:
+            self.state = "manual_recording"
+            self.manual_vecs.append(vec)
+            self.manual_comps.append(comp)
+            buffer_len = len(self.manual_vecs)
+            buffer_target = self.manual_target_frames
+            if buffer_len >= self.manual_target_frames:
+                prediction = self.engine.predict_both(self.manual_vecs, self.manual_comps, top_k=3)
+                self.last_prediction = prediction
+                committed_word, committed_conf = self._pick_committed_word(prediction)
+                self.manual_active = False
+                self.manual_vecs.clear()
+                self.manual_comps.clear()
+                self.cooldown_frames = 5
+                self.state = "cooldown"
+        elif self.mode == "auto_segment":
             if self.cooldown_frames > 0:
                 self.cooldown_frames -= 1
                 self.state = "cooldown"
