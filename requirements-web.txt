@@ -1,0 +1,9 @@
+# Dependensi untuk menjalankan Web Deteksi Kata SIBI (PyTorch dipasang terpisah — lihat README.md)
+mediapipe==0.10.21
+opencv-python>=4.9.0
+numpy>=1.26.0
+pandas>=2.0.0
+scikit-learn>=1.4.0
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9

@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deteksi Kata SIBI — Perbandingan 2 Model Terbaik</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent-a: #38bdf8;
+      --accent-b: #a78bfa;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --rose: #fb7185;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .title-group h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 2px;
+    }
+
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .badge.ok { border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+    .badge.info { border-color: rgba(56, 189, 248, 0.45); color: var(--accent-a); }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 18px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 18px;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.25);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Main Grid */
+    .grid-main {
+      display: grid;
+      grid-template-columns: minmax(340px, 1.05fr) minmax(380px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Camera Stage */
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #020617;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .stage video,
+    .stage canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .stage.mirrored video,
+    .stage.mirrored canvas {
+      transform: scaleX(-1);
+    }
+
+    .stage-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      gap: 8px;
+      text-align: center;
+      padding: 20px;
+      z-index: 2;
+    }
+
+    .stage-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .status-pill {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(6px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.recording .dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .status-pill.detecting .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .status-pill.idle .dot { background: var(--accent-a); }
+    .status-pill.cooldown .dot { background: var(--amber); }
+
+    .stage-hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .det-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .det-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--muted);
+    }
+
+    .det-pill.on {
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+
+    .buffer-track {
+      height: 6px;
+      width: 100%;
+      background: rgba(15, 23, 42, 0.8);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .buffer-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-a), var(--accent-b));
+      transition: width 0.08s linear;
+    }
+
+    /* Controls */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      align-items: center;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) { filter: brightness(1.12); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.16);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: var(--red);
+    }
+
+    .btn-sm { padding: 6px 11px; font-size: 0.78rem; }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 600px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .field select,
+    .field input[type="range"] {
+      width: 100%;
+    }
+
+    .field select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.84rem;
+    }
+
+    .checks-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .checks-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Comparison Area */
+    .agreement-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .agreement-bar.agree {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    .agreement-bar.disagree {
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .agreement-main {
+      font-size: 0.94rem;
+      font-weight: 700;
+    }
+
+    .agreement-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .models-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 680px) {
+      .models-compare { grid-template-columns: 1fr; }
+    }
+
+    .model-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .model-card.model-a { border-top: 3px solid var(--accent-a); }
+    .model-card.model-b { border-top: 3px solid var(--accent-b); }
+
+    .model-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .model-name {
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .model-tag {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .model-bench {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .pred-box {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      text-align: center;
+    }
+
+    .pred-word {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+      min-height: 2.2rem;
+    }
+
+    .model-a .pred-word { color: var(--accent-a); }
+    .model-b .pred-word { color: var(--accent-b); }
+
+    .pred-meta {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .topk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .topk-item {
+      display: grid;
+      grid-template-columns: 78px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+    }
+
+    .topk-label {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topk-bar {
+      height: 7px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .topk-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .model-a .topk-fill { background: var(--accent-a); }
+    .model-b .topk-fill { background: var(--accent-b); }
+
+    .topk-pct {
+      text-align: right;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .attn-wrap {
+      margin-top: 2px;
+    }
+
+    .attn-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .attn-bars {
+      display: grid;
+      grid-template-columns: repeat(30, 1fr);
+      gap: 2px;
+      height: 26px;
+      align-items: end;
+      background: var(--surface);
+      padding: 3px 4px;
+      border-radius: 6px;
+    }
+
+    .attn-bar {
+      width: 100%;
+      border-radius: 2px;
+      min-height: 2px;
+    }
+
+    .model-a .attn-bar { background: rgba(56, 189, 248, 0.85); }
+    .model-b .attn-bar { background: rgba(167, 139, 250, 0.85); }
+
+    /* Transcript */
+    .transcript-box {
+      margin-top: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .transcript-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .transcript-words {
+      min-height: 44px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .word-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .muted-hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Upload */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      background: rgba(15, 23, 42, 0.5);
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent-a);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .upload-preview {
+      width: 100%;
+      max-height: 330px;
+      border-radius: 10px;
+      background: #020617;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .quality-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .quality-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .q-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+
+    .q-val { font-size: 0.95rem; font-weight: 700; }
+    .q-lbl { font-size: 0.72rem; color: var(--muted); }
+
+    /* Vocabulary */
+    .vocab-card { margin-top: 18px; }
+    .vocab-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .vocab-pill {
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.15s ease;
+    }
+
+    .vocab-pill.hit-a {
+      color: #fff;
+      border-color: var(--accent-a);
+      background: rgba(56, 189, 248, 0.22);
+    }
+
+    .vocab-pill.hit-b {
+      color: #fff;
+      border-color: var(--accent-b);
+      background: rgba(167, 139, 250, 0.22);
+    }
+
+    .vocab-pill.hit-both {
+      color: #fff;
+      border-color: var(--green);
+      background: rgba(52, 211, 153, 0.24);
+    }
+
+    .info-tip {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>Deteksi Kata SIBI — Perbandingan 2 Model Terbaik</h1>
+        <p>Multimodal BiLSTM + Temporal Attention (Hands + Upper Pose + Signer-Invariant Lips) · Ensemble 5-Fold</p>
+      </div>
+      <div class="meta-badges">
+        <span class="badge ok" id="badge-device">Memuat...</span>
+        <span class="badge info" id="badge-classes">29 Kata SIBI</span>
+        <span class="badge">D01 Duplicate vs A00 Zero-Pad</span>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="realtime">Kamera Real-Time</button>
+      <button class="tab-btn" data-tab="upload">Upload Video Uji</button>
+    </div>
+
+    <!-- TAB 1: REALTIME -->
+    <section id="tab-realtime" class="tab-panel active">
+      <div class="grid-main">
+        <!-- Kamera -->
+        <div class="card">
+          <div class="card-title">
+            <span>Kamera Langsung & Overlay Landmark</span>
+            <span class="muted-hint" id="rt-fps">FPS: —</span>
+          </div>
+
+          <div class="stage mirrored" id="rt-stage">
+            <video id="rt-video" autoplay playsinline muted></video>
+            <canvas id="rt-overlay"></canvas>
+            <div class="stage-placeholder" id="rt-placeholder">
+              <div style="font-size:1.05rem;font-weight:700;color:var(--text);">Kamera belum aktif</div>
+              <div style="font-size:0.84rem;max-width:340px;">
+                Klik <b>Mulai Kamera</b> di bawah, posisikan bahu hingga kepala terlihat jelas, lalu peragakan salah satu dari 29 kata SIBI.
+              </div>
+            </div>
+
+            <div class="stage-hud-top">
+              <span class="status-pill idle" id="rt-state-pill">
+                <span class="dot"></span>
+                <span id="rt-state-text">Siap</span>
+              </span>
+              <span class="status-pill" id="rt-latency">Latency: —</span>
+            </div>
+
+            <div class="stage-hud-bottom">
+              <div class="det-pills">
+                <span class="det-pill" id="det-lh">Tangan Kiri</span>
+                <span class="det-pill" id="det-rh">Tangan Kanan</span>
+                <span class="det-pill" id="det-pose">Bahu / Pose</span>
+                <span class="det-pill" id="det-lips">Bibir</span>
+              </div>
+              <div class="buffer-track">
+                <div class="buffer-fill" id="rt-buffer-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <button class="btn btn-primary" id="btn-start-cam">Mulai Kamera</button>
+            <button class="btn btn-danger" id="btn-stop-cam" disabled>Hentikan</button>
+            <button class="btn" id="btn-reset-buf" disabled>Reset Buffer</button>
+          </div>
+
+          <div class="settings-grid">
+            <div class="field">
+              <label for="rt-mode">Mode Deteksi Real-Time</label>
+              <select id="rt-mode">
+                <option value="auto_segment">Auto-Segment (Angkat–Turun Tangan · Paling Akurat)</option>
+                <option value="sliding_window">Sliding Window (Kontinu Tanpa Jeda)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rt-commit-src">Sumber Kata ke Kalimat</label>
+              <select id="rt-commit-src">
+                <option value="d01_dup">Model A — D01 Duplicate (97.23%)</option>
+                <option value="a00_pad">Model B — A00 Zero-Pad (96.78%)</option>
+                <option value="agree">Hanya Saat Kedua Model Sepakat</option>
+              </select>
+            </div>
+            <div class="field" style="grid-column: 1 / -1;">
+              <label for="rt-thresh">Ambang Keyakinan (Threshold): <strong id="rt-thresh-val">65%</strong></label>
+              <input type="range" id="rt-thresh" min="40" max="95" step="5" value="65" />
+            </div>
+          </div>
+
+          <div class="checks-row">
+            <label><input type="checkbox" id="chk-skeleton" checked /> Tampilkan Skeleton</label>
+            <label><input type="checkbox" id="chk-mirror-view" checked /> Mirror Tampilan</label>
+            <label><input type="checkbox" id="chk-flip-model" /> Flip Input ke Model</label>
+          </div>
+
+          <p class="info-tip">
+            <b>Tips akurasi:</b> Pastikan kedua bahu masuk kamera (dipakai untuk normalisasi spasial). Pada mode <i>Auto-Segment</i>, angkat tangan untuk memperagakan 1 kata lalu diam/turunkan ~0.5 detik agar prediksi otomatis muncul.
+          </p>
+        </div>
+
+        <!-- Hasil Perbandingan Real-Time -->
+        <div class="card">
+          <div class="card-title">
+            <span>Hasil Perbandingan Kedua Model</span>
+            <span class="muted-hint" id="rt-pred-meta">Menunggu isyarat...</span>
+          </div>
+
+          <div class="agreement-bar" id="rt-agree-bar">
+            <div>
+              <div class="agreement-main" id="rt-agree-main">Belum ada deteksi</div>
+              <div class="agreement-sub" id="rt-agree-sub">Kedua model akan dibandingkan secara bersamaan pada segmen frame yang sama.</div>
+            </div>
+          </div>
+
+          <div class="models-compare" id="rt-compare-cards"></div>
+
+          <div class="transcript-box">
+            <div class="transcript-head">
+              <span style="font-size:0.86rem;font-weight:700;">Susunan Kata / Kalimat</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btn-speak">Bacakan (Suara)</button>
+                <button class="btn btn-sm" id="btn-undo">Hapus Terakhir</button>
+                <button class="btn btn-sm btn-danger" id="btn-clear">Reset</button>
+              </div>
+            </div>
+            <div class="transcript-words" id="rt-transcript">
+              <span class="muted-hint">Kata yang lolos threshold keyakinan akan muncul di sini...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: UPLOAD VIDEO -->
+    <section id="tab-upload" class="tab-panel">
+      <div class="grid-main">
+        <div class="card">
+          <div class="card-title">
+            <span>Upload Video Kata SIBI</span>
+            <span class="muted-hint">.mp4 · .avi · .mov · .webm</span>
+          </div>
+
+          <div class="dropzone" id="up-dropzone">
+            <input type="file" id="up-file" accept=".mp4,.avi,.mov,.mkv,.webm,video/*" hidden />
+            <div style="font-weight:700;margin-bottom:4px;">Klik untuk memilih video atau seret ke sini</div>
+            <div class="muted-hint" id="up-filename">Belum ada file dipilih</div>
+          </div>
+
+          <video id="up-video" class="upload-preview" controls></video>
+
+          <div class="controls-row">
+            <button class="btn btn-primary" id="btn-run-upload" disabled>Deteksi & Bandingkan Kedua Model</button>
+            <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="chk-up-mirror" /> Flip Horizontal (Mirror)
+            </label>
+          </div>
+
+          <div class="quality-grid" id="up-quality" style="display:none;">
+            <div class="q-item"><div class="q-val" id="q-frames">—</div><div class="q-lbl">Frame Asli</div></div>
+            <div class="q-item"><div class="q-val" id="q-hands">—</div><div class="q-lbl">Deteksi Tangan</div></div>
+            <div class="q-item"><div class="q-val" id="q-pose">—</div><div class="q-lbl">Deteksi Bahu</div></div>
+            <div class="q-item"><div class="q-val" id="q-lips">—</div><div class="q-lbl">Deteksi Bibir</div></div>
+          </div>
+          <p class="info-tip" id="up-timing"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Perbandingan Prediksi Video</span>
+            <span class="muted-hint" id="up-status">Siap</span>
+          </div>
+
+          <div class="agreement-bar" id="up-agree-bar">
+            <div>
+              <div class="agreement-main" id="up-agree-main">Unggah video untuk membandingkan</div>
+              <div class="agreement-sub" id="up-agree-sub">Video pendek (N&lt;30) akan diproses sebagai Duplicate pada Model A dan Zero-Pad pada Model B.</div>
+            </div>
+          </div>
+
+          <div class="models-compare" id="up-compare-cards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kosakata 29 Kata -->
+    <section class="card vocab-card">
+      <div class="card-title">
+        <span>Daftar 29 Kosakata SIBI yang Didukung</span>
+        <span class="muted-hint">Hijau: kedua model sepakat · Biru: Model A · Ungu: Model B</span>
+      </div>
+      <div class="vocab-grid" id="vocab-grid"></div>
+    </section>
+  </div>
+
+  <canvas id="capture-canvas" width="480" height="360" style="display:none;"></canvas>
+
+  <script>
+    // Koneksi skeleton tangan (21 titik MediaPipe Hands)
+    const HAND_CONNS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],[0,17]
+    ];
+    // Koneksi pose atas (7 titik POSE_UPPER: 0=hidung, 1=bahuL, 2=bahuR, 3=sikuL, 4=sikuR, 5=pergelL, 6=pergelR)
+    const POSE_UPPER_CONNS = [[1,2],[1,3],[3,5],[2,4],[4,6]];
+
+    let appInfo = null;
+    let ws = null;
+    let mediaStream = null;
+    let isRunning = false;
+    let waitingReply = false;
+    let lastSendTime = 0;
+    let frameTimes = [];
+    let transcript = [];
+    let selectedFile = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    function buildModelCardsHTML(containerId, modelsMeta) {
+      const el = $(containerId);
+      const order = ['d01_dup', 'a00_pad'];
+      const map = Object.fromEntries((modelsMeta || []).map((m) => [m.model_key, m]));
+      el.innerHTML = order.map((key, idx) => {
+        const m = map[key] || { display_name: key, short_mode: '-', metrics: {} };
+        const cls = idx === 0 ? 'model-a' : 'model-b';
+        const tag = m.short_mode === 'duplicate' ? 'Duplicate N<30' : 'Zero-Pad N<30';
+        const bench = m.metrics && m.metrics.pooled_acc
+          ? `Uji 5-Fold: Acc ${m.metrics.pooled_acc}% · F1 ${m.metrics.pooled_f1}% (N<30: ${m.metrics.short_acc}%)`
+          : '';
+        const prefix = `${containerId}-${key}`;
+        return `
+          <div class="model-card ${cls}">
+            <div class="model-head">
+              <div>
+                <div class="model-name">${m.display_name}</div>
+                <div class="model-bench">${bench}</div>
+              </div>
+              <span class="model-tag">${tag}</span>
+            </div>
+            <div class="pred-box">
+              <div class="pred-word" id="${prefix}-word">—</div>
+              <div class="pred-meta">
+                <span id="${prefix}-conf">Keyakinan: —</span>
+                <span id="${prefix}-folds">Fold: —</span>
+                <span id="${prefix}-ms">— ms</span>
+              </div>
+            </div>
+            <div class="topk-list" id="${prefix}-topk">
+              <div class="muted-hint" style="text-align:center;">Top-3 kandidat akan muncul di sini</div>
+            </div>
+            <div class="attn-wrap">
+              <div class="attn-label">
+                <span>Temporal Attention (30 frame)</span>
+                <span id="${prefix}-gate">Gate Bibir: —</span>
+              </div>
+              <div class="attn-bars" id="${prefix}-attn">
+                ${Array.from({length: 30}, () => '<div class="attn-bar" style="height:10%;"></div>').join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderComparison(containerId, agreeBarId, agreeMainId, agreeSubId, pred) {
+      if (!pred || !pred.models) return;
+      const keys = ['d01_dup', 'a00_pad'];
+      const bar = $(agreeBarId);
+      bar.classList.remove('agree', 'disagree');
+
+      const mA = pred.models.d01_dup;
+      const mB = pred.models.a00_pad;
+      if (pred.agreement && pred.agreed_word) {
+        bar.classList.add('agree');
+        $(agreeMainId).textContent = `SEPAKAT: "${pred.agreed_word.toUpperCase()}"`;
+        const diff = Math.abs((mA.confidence - mB.confidence) * 100).toFixed(1);
+        $(agreeSubId).textContent = `Kedua model memilih kata yang sama (selisih keyakinan ${diff}%, ${pred.detection_quality.n_raw_frames} frame asli).`;
+      } else {
+        bar.classList.add('disagree');
+        $(agreeMainId).textContent = `BERBEDA: ${(mA?.predicted_word || '—').toUpperCase()} vs ${(mB?.predicted_word || '—').toUpperCase()}`;
+        $(agreeSubId).textContent = `Periksa probabilitas Top-3 & jumlah frame (${pred.detection_quality.n_raw_frames} frame asli) untuk membandingkan keduanya.`;
+      }
+
+      for (const key of keys) {
+        const m = pred.models[key];
+        if (!m) continue;
+        const prefix = `${containerId}-${key}`;
+        $(`${prefix}-word`).textContent = m.predicted_word || '—';
+        $(`${prefix}-conf`).textContent = `Keyakinan: ${(m.confidence * 100).toFixed(1)}%`;
+        $(`${prefix}-folds`).textContent = `Fold: ${m.fold_agreement}`;
+        $(`${prefix}-ms`).textContent = `${m.latency_ms} ms`;
+        $(`${prefix}-gate`).textContent = `Gate Bibir: ${(m.lip_gate_mean * 100).toFixed(0)}%`;
+
+        $(`${prefix}-topk`).innerHTML = (m.top_k || []).map((item) => `
+          <div class="topk-item">
+            <span class="topk-label">${item.word}</span>
+            <div class="topk-bar"><div class="topk-fill" style="width:${(item.confidence * 100).toFixed(1)}%"></div></div>
+            <span class="topk-pct">${(item.confidence * 100).toFixed(1)}%</span>
+          </div>
+        `).join('');
+
+        const attn = m.attention_weights || [];
+        const maxA = Math.max(...attn, 1e-4);
+        $(`${prefix}-attn`).innerHTML = attn.slice(0, 30).map((v) => {
+          const pct = Math.max(8, Math.round((v / maxA) * 100));
+          return `<div class="attn-bar" style="height:${pct}%" title="${(v * 100).toFixed(1)}%"></div>`;
+        }).join('');
+      }
+
+      highlightVocab(mA?.predicted_word, mB?.predicted_word);
+    }
+
+    function highlightVocab(wordA, wordB) {
+      document.querySelectorAll('.vocab-pill').forEach((el) => {
+        el.classList.remove('hit-a', 'hit-b', 'hit-both');
+        const w = el.dataset.word;
+        if (w === wordA && w === wordB) el.classList.add('hit-both');
+        else if (w === wordA) el.classList.add('hit-a');
+        else if (w === wordB) el.classList.add('hit-b');
+      });
+    }
+
+    function renderTranscript() {
+      const box = $('rt-transcript');
+      if (!transcript.length) {
+        box.innerHTML = '<span class="muted-hint">Kata yang lolos threshold keyakinan akan muncul di sini...</span>';
+        return;
+      }
+      box.innerHTML = transcript.map((w) => `<span class="word-chip">${w}</span>`).join('');
+    }
+
+    function drawOverlay(overlay) {
+      const canvas = $('rt-overlay');
+      const video = $('rt-video');
+      const w = video.videoWidth || 480;
+      const h = video.videoHeight || 360;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      if (!$('chk-skeleton').checked || !overlay) return;
+
+      const flipX = $('chk-flip-model').checked;
+      const toX = (nx) => (flipX ? (1 - nx) * w : nx * w);
+
+      const drawPointsAndLines = (pts, conns, color, r = 3) => {
+        if (!pts) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        for (const [a, b] of conns) {
+          if (pts[a] && pts[b]) {
+            ctx.beginPath();
+            ctx.moveTo(toX(pts[a][0]), pts[a][1] * h);
+            ctx.lineTo(toX(pts[b][0]), pts[b][1] * h);
+            ctx.stroke();
+          }
+        }
+        ctx.fillStyle = color;
+        for (const p of pts) {
+          ctx.beginPath();
+          ctx.arc(toX(p[0]), p[1] * h, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+
+      drawPointsAndLines(overlay.pose_upper, POSE_UPPER_CONNS, '#fbbf24', 4);
+      drawPointsAndLines(overlay.left_hand, HAND_CONNS, '#38bdf8', 3);
+      drawPointsAndLines(overlay.right_hand, HAND_CONNS, '#34d399', 3);
+      if (overlay.lips) {
+        ctx.fillStyle = '#fb7185';
+        for (const p of overlay.lips) {
+          ctx.beginPath();
+          ctx.arc(toX(p[0]), p[1] * h, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function sendConfig() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({
+        type: 'config',
+        mode: $('rt-mode').value,
+        conf_threshold: Number($('rt-thresh').value) / 100,
+        mirror: $('chk-flip-model').checked,
+        commit_source: $('rt-commit-src').value,
+      }));
+    }
+
+    function captureAndSend() {
+      if (!isRunning || !ws || ws.readyState !== WebSocket.OPEN) return;
+      if (waitingReply) return;
+
+      const now = performance.now();
+      if (now - lastSendTime < 58) { // ~17 FPS max agar responsif
+        requestAnimationFrame(captureAndSend);
+        return;
+      }
+
+      const video = $('rt-video');
+      if (video.readyState < 2) {
+        requestAnimationFrame(captureAndSend);
+        return;
+      }
+
+      const cap = $('capture-canvas');
+      const ctx = cap.getContext('2d');
+      ctx.drawImage(video, 0, 0, cap.width, cap.height);
+
+      waitingReply = true;
+      lastSendTime = now;
+      cap.toBlob((blob) => {
+        if (!blob || !isRunning || !ws || ws.readyState !== WebSocket.OPEN) {
+          waitingReply = false;
+          return;
+        }
+        blob.arrayBuffer().then((buf) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(buf);
+          } else {
+            waitingReply = false;
+          }
+        });
+      }, 'image/jpeg', 0.72);
+    }
+
+    function updateStateHUD(msg) {
+      const pill = $('rt-state-pill');
+      const text = $('rt-state-text');
+      pill.classList.remove('idle', 'recording', 'detecting', 'cooldown');
+
+      const mapState = {
+        idle: ['idle', 'Menunggu Isyarat'],
+        recording: ['recording', `Merekam Isyarat (${msg.buffer_len} frame)`],
+        detecting: ['detecting', `Mendeteksi (${msg.buffer_len}/${msg.buffer_target})`],
+        cooldown: ['cooldown', 'Jeda Singkat...'],
+        warming: ['idle', `Menyiapkan Buffer (${msg.buffer_len}/${msg.buffer_target})`],
+      };
+      const [cls, label] = mapState[msg.state] || ['idle', msg.state];
+      pill.classList.add(cls);
+      text.textContent = label;
+
+      $('rt-latency').textContent = `Frame: ${msg.frame_ms} ms`;
+      $('det-lh').classList.toggle('on', Boolean(msg.detected?.left_hand));
+      $('det-rh').classList.toggle('on', Boolean(msg.detected?.right_hand));
+      $('det-pose').classList.toggle('on', Boolean(msg.detected?.pose));
+      $('det-lips').classList.toggle('on', Boolean(msg.detected?.lips));
+
+      const pct = msg.buffer_target > 0 ? Math.min(100, (msg.buffer_len / msg.buffer_target) * 100) : 0;
+      $('rt-buffer-fill').style.width = `${pct}%`;
+
+      const now = performance.now();
+      frameTimes.push(now);
+      while (frameTimes.length && now - frameTimes[0] > 1000) frameTimes.shift();
+      $('rt-fps').textContent = `FPS: ${frameTimes.length}`;
+    }
+
+    async function startCamera() {
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+          audio: false,
+        });
+      } catch (err) {
+        alert('Gagal mengakses webcam: ' + err.message);
+        return;
+      }
+
+      const video = $('rt-video');
+      video.srcObject = mediaStream;
+      await video.play();
+      $('rt-placeholder').style.display = 'none';
+
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws/realtime`);
+      ws.binaryType = 'arraybuffer';
+
+      ws.onopen = () => {
+        isRunning = true;
+        waitingReply = false;
+        $('btn-start-cam').disabled = true;
+        $('btn-stop-cam').disabled = false;
+        $('btn-reset-buf').disabled = false;
+        sendConfig();
+        requestAnimationFrame(captureAndSend);
+      };
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'frame_result') {
+          waitingReply = false;
+          updateStateHUD(msg);
+          drawOverlay(msg.overlay);
+
+          if (msg.prediction) {
+            renderComparison('rt-compare-cards', 'rt-agree-bar', 'rt-agree-main', 'rt-agree-sub', msg.prediction);
+            $('rt-pred-meta').textContent =
+              `${msg.prediction.detection_quality.n_raw_frames} frame · inferensi ${msg.prediction.total_inference_ms} ms`;
+          }
+          if (msg.committed_word) {
+            transcript.push(msg.committed_word);
+            renderTranscript();
+          }
+          if (isRunning) requestAnimationFrame(captureAndSend);
+        } else if (msg.type === 'error') {
+          waitingReply = false;
+          console.error(msg.message);
+        }
+      };
+
+      ws.onclose = () => {
+        if (isRunning) stopCamera();
+      };
+    }
+
+    function stopCamera() {
+      isRunning = false;
+      waitingReply = false;
+      if (ws) {
+        try { ws.close(); } catch (_) {}
+        ws = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      $('rt-video').srcObject = null;
+      const canvas = $('rt-overlay');
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      $('rt-placeholder').style.display = 'flex';
+      $('btn-start-cam').disabled = false;
+      $('btn-stop-cam').disabled = true;
+      $('btn-reset-buf').disabled = true;
+      $('rt-fps').textContent = 'FPS: —';
+      $('rt-state-text').textContent = 'Siap';
+      $('rt-buffer-fill').style.width = '0%';
+    }
+
+    // Event listeners Real-Time
+    $('btn-start-cam').addEventListener('click', startCamera);
+    $('btn-stop-cam').addEventListener('click', stopCamera);
+    $('btn-reset-buf').addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'reset' }));
+      }
+    });
+    $('rt-mode').addEventListener('change', sendConfig);
+    $('rt-commit-src').addEventListener('change', sendConfig);
+    $('chk-flip-model').addEventListener('change', sendConfig);
+    $('rt-thresh').addEventListener('input', () => {
+      $('rt-thresh-val').textContent = $('rt-thresh').value + '%';
+      sendConfig();
+    });
+    $('chk-mirror-view').addEventListener('change', (e) => {
+      $('rt-stage').classList.toggle('mirrored', e.target.checked);
+    });
+
+    // Transcript actions
+    $('btn-undo').addEventListener('click', () => {
+      transcript.pop();
+      renderTranscript();
+    });
+    $('btn-clear').addEventListener('click', () => {
+      transcript = [];
+      renderTranscript();
+    });
+    $('btn-speak').addEventListener('click', () => {
+      if (!transcript.length) return;
+      if (!('speechSynthesis' in window)) {
+        alert('Browser tidak mendukung Text-to-Speech.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(transcript.join(' '));
+      utter.lang = 'id-ID';
+      window.speechSynthesis.speak(utter);
+    });
+
+    // Upload Video
+    const dropzone = $('up-dropzone');
+    const fileInput = $('up-file');
+
+    function handleSelectedFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      $('up-filename').textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      const vid = $('up-video');
+      vid.src = URL.createObjectURL(file);
+      vid.style.display = 'block';
+      $('btn-run-upload').disabled = false;
+    }
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => handleSelectedFile(e.target.files[0]));
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      handleSelectedFile(e.dataTransfer.files[0]);
+    });
+
+    $('btn-run-upload').addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const btn = $('btn-run-upload');
+      btn.disabled = true;
+      btn.textContent = 'Memproses MediaPipe & 2 Model...';
+      $('up-status').textContent = 'Memproses...';
+
+      try {
+        const fd = new FormData();
+        fd.append('file', selectedFile);
+        fd.append('mirror', $('chk-up-mirror').checked ? 'true' : 'false');
+
+        const resp = await fetch('/api/predict', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Gagal memproses video');
+
+        renderComparison('up-compare-cards', 'up-agree-bar', 'up-agree-main', 'up-agree-sub', data);
+        const q = data.detection_quality;
+        $('up-quality').style.display = 'grid';
+        $('q-frames').textContent = `${q.n_raw_frames}`;
+        $('q-hands').textContent = `${q.any_hand_pct}%`;
+        $('q-pose').textContent = `${q.pose_pct}%`;
+        $('q-lips').textContent = `${q.lips_pct}%`;
+        $('up-timing').textContent =
+          `Waktu MediaPipe: ${data.mediapipe_ms} ms · Inferensi 2 model (10 fold total): ${data.total_inference_ms} ms · Total: ${data.total_ms} ms`;
+        $('up-status').textContent = `Selesai (${data.total_ms} ms)`;
+      } catch (err) {
+        alert('Error: ' + err.message);
+        $('up-status').textContent = 'Gagal';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Deteksi & Bandingkan Kedua Model';
+      }
+    });
+
+    // Init: load info dari backend
+    async function init() {
+      try {
+        const res = await fetch('/api/info');
+        appInfo = await res.json();
+        $('badge-device').textContent = `Device: ${appInfo.device.toUpperCase()}`;
+        $('badge-classes').textContent = `${appInfo.n_classes} Kata SIBI`;
+
+        buildModelCardsHTML('rt-compare-cards', appInfo.models);
+        buildModelCardsHTML('up-compare-cards', appInfo.models);
+
+        $('vocab-grid').innerHTML = appInfo.label_names
+          .map((w) => `<span class="vocab-pill" data-word="${w}">${w}</span>`)
+          .join('');
+      } catch (err) {
+        $('badge-device').textContent = 'Gagal konek server';
+        console.error(err);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

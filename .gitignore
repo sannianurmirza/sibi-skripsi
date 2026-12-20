@@ -1,0 +1,24 @@
+# Virtual environment & Python cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Dataset mentah, fitur besar (>100 MB), dan hasil eksperimen training
+# (Tidak dibutuhkan untuk menjalankan web karena 2 model terbaik sudah dibundel di web/artifacts/)
+data/
+features/
+output_frame_norm/
+results/
+
+# Dokumen skripsi / file sementara
+*.pdf
+*.docx
+.DS_Store
+Thumbs.db
+*.log
+
+# Pastikan bundle model web tetap ikut di-commit
+!web/artifacts/
+!web/artifacts/*.pt
