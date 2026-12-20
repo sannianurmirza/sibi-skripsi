@@ -672,6 +672,57 @@
       margin-top: 10px;
       line-height: 1.45;
     }
+
+    /* 7 Grafik Evaluasi */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .chart-card.wide { grid-column: 1 / -1; }
+    .chart-card img {
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      background: #fff;
+      cursor: zoom-in;
+      border: 1px solid var(--border);
+    }
+    .chart-caption {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 96vw;
+      max-height: 92vh;
+      border-radius: 10px;
+      background: #fff;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
   </style>
 </head>
 <body>
@@ -691,6 +742,7 @@
     <div class="tabs">
       <button class="tab-btn active" data-tab="realtime">Kamera Real-Time</button>
       <button class="tab-btn" data-tab="upload">Upload Video Uji</button>
+      <button class="tab-btn" data-tab="charts">7 Grafik Evaluasi</button>
     </div>
 
     <!-- TAB 1: REALTIME -->
@@ -857,6 +909,20 @@
       </div>
     </section>
 
+    <!-- TAB 3: 7 GRAFIK EVALUASI -->
+    <section id="tab-charts" class="tab-panel">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">
+          <span>Perbandingan 7 Grafik Evaluasi — Model A (D01 Duplicate) vs Model B (A00 Zero-Pad)</span>
+          <span class="muted-hint">Klik grafik mana saja untuk memperbesar</span>
+        </div>
+        <p class="muted-hint">
+          Seluruh grafik dihasilkan langsung dari riwayat training 5-fold (<code>history.csv</code>) dan hasil uji (<code>predictions.csv</code>) pada 3.104 video SIBI.
+        </p>
+      </div>
+      <div class="charts-grid" id="charts-grid"></div>
+    </section>
+
     <!-- Kosakata 29 Kata -->
     <section class="card vocab-card">
       <div class="card-title">
@@ -865,6 +931,10 @@
       </div>
       <div class="vocab-grid" id="vocab-grid"></div>
     </section>
+  </div>
+
+  <div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightbox-img" src="" alt="Perbesar Grafik" />
   </div>
 
   <canvas id="capture-canvas" width="480" height="360" style="display:none;"></canvas>
@@ -1345,6 +1415,38 @@
       }
     }
 
+    // Render 7 Grafik Evaluasi
+    const EVAL_CHARTS = [
+      { file: '01_train_vs_val_loss.png', title: '1. Training Loss vs Validation Loss', desc: 'Kurva Cross-Entropy murni (tanpa label smoothing) per fold & rata-rata 5 fold — membandingkan konvergensi D01 vs A00.', wide: true },
+      { file: '02_train_vs_val_accuracy.png', title: '2. Training Accuracy vs Validation Accuracy', desc: 'Perbandingan akurasi train & validasi serta generalization gap kedua model pada 5 fold.', wide: true },
+      { file: '03_val_loss_per_epoch.png', title: '3. Validation Loss per Epoch & Early Stopping', desc: 'Penanda best epoch (★) dan titik early stopping per fold antara D01 Duplicate dan A00 Zero-Pad.', wide: true },
+      { file: '06_learning_rate_per_epoch.png', title: '6. Learning Rate per Epoch (Skala Log) & Respons Val Loss', desc: 'Jadwal penurunan LR (ReduceLROnPlateau) pada 5 fold dan dampaknya terhadap stabilitas validation loss.', wide: true },
+      { file: '07_perbandingan_5_fold.png', title: '7. Konsistensi 5-Fold CV & Subset N<30 vs N≥30', desc: 'Perbandingan Macro-F1, Val Loss terbaik per fold, dan akurasi pada video pendek (N<30) vs panjang (N≥30).', wide: true },
+      { file: '05_precision_recall_f1_per_class.png', title: '5. Precision, Recall, & F1-Score per 29 Kelas', desc: 'Perbandingan F1-Score dan selisih ΔF1 (D01 − A00) pada seluruh 29 kata SIBI.', wide: true },
+      { file: '04_confusion_matrix.png', title: '4. Confusion Matrix 29×29 Berdampingan (%)', desc: 'Matriks konfusi ternormalisasi per baris: Kiri = Model A (D01 Duplicate), Kanan = Model B (A00 Zero-Pad).', wide: true },
+    ];
+
+    function renderChartsTab() {
+      const grid = $('charts-grid');
+      if (!grid) return;
+      grid.innerHTML = EVAL_CHARTS.map((c) => `
+        <div class="chart-card ${c.wide ? 'wide' : ''}">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>${c.title}</span>
+            <a class="btn btn-sm" href="/static/charts/${c.file}" target="_blank" style="text-decoration:none;">Buka Tab Baru</a>
+          </div>
+          <div class="chart-caption">${c.desc}</div>
+          <img src="/static/charts/${c.file}" alt="${c.title}" loading="lazy" onclick="openLightbox(this.src)" />
+        </div>
+      `).join('');
+    }
+
+    function openLightbox(src) {
+      $('lightbox-img').src = src;
+      $('lightbox').classList.add('open');
+    }
+
+    renderChartsTab();
     init();
   </script>
 </body>
