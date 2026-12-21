@@ -9,8 +9,11 @@ __pycache__/
 # (Tidak dibutuhkan untuk menjalankan web karena 2 model terbaik sudah dibundel di web/artifacts/)
 data/
 features/
+features_affix/
 output_frame_norm/
+output_affix/
 results/
+results_affix/
 
 # Dokumen skripsi / file sementara
 *.pdf
