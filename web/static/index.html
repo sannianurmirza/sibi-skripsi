@@ -913,12 +913,16 @@
     <!-- TAB 3: 7 GRAFIK EVALUASI -->
     <section id="tab-charts" class="tab-panel">
       <div class="card" style="margin-bottom:16px;">
-        <div class="card-title">
-          <span>Perbandingan 7 Grafik Evaluasi — Model A (D01 Duplicate) vs Model B (A00 Zero-Pad)</span>
-          <span class="muted-hint">Klik grafik mana saja untuk memperbesar</span>
+        <div class="card-title" style="flex-wrap:wrap;">
+          <span>7 Grafik Evaluasi Terpisah — Model A (D01 Duplicate) & Model B (A00 Zero-Pad)</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" data-chart-view="side_by_side">Terpisah Berdampingan</button>
+            <button class="btn btn-sm" data-chart-view="d01_duplicate">Hanya D01 Duplicate</button>
+            <button class="btn btn-sm" data-chart-view="a00_zeropad">Hanya A00 Zero-Pad</button>
+          </div>
         </div>
         <p class="muted-hint">
-          Seluruh grafik dihasilkan langsung dari riwayat training 5-fold (<code>history.csv</code>) dan hasil uji (<code>predictions.csv</code>) pada 3.104 video SIBI.
+          Setiap model memiliki grafiknya sendiri (tidak dicampur dalam satu kurva) dengan skala sumbu yang disamakan agar perbandingan tetap akurat. Klik gambar mana saja untuk memperbesar.
         </p>
       </div>
       <div class="charts-grid" id="charts-grid"></div>
@@ -1424,31 +1428,73 @@
       }
     }
 
-    // Render 7 Grafik Evaluasi
+    // Render 7 Grafik Evaluasi (Terpisah untuk masing-masing metode)
     const EVAL_CHARTS = [
-      { file: '01_train_vs_val_loss.png', title: '1. Training Loss vs Validation Loss', desc: 'Kurva Cross-Entropy murni (tanpa label smoothing) per fold & rata-rata 5 fold — membandingkan konvergensi D01 vs A00.', wide: true },
-      { file: '02_train_vs_val_accuracy.png', title: '2. Training Accuracy vs Validation Accuracy', desc: 'Perbandingan akurasi train & validasi serta generalization gap kedua model pada 5 fold.', wide: true },
-      { file: '03_val_loss_per_epoch.png', title: '3. Validation Loss per Epoch & Early Stopping', desc: 'Penanda best epoch (★) dan titik early stopping per fold antara D01 Duplicate dan A00 Zero-Pad.', wide: true },
-      { file: '06_learning_rate_per_epoch.png', title: '6. Learning Rate per Epoch (Skala Log) & Respons Val Loss', desc: 'Jadwal penurunan LR (ReduceLROnPlateau) pada 5 fold dan dampaknya terhadap stabilitas validation loss.', wide: true },
-      { file: '07_perbandingan_5_fold.png', title: '7. Konsistensi 5-Fold CV & Subset N<30 vs N≥30', desc: 'Perbandingan Macro-F1, Val Loss terbaik per fold, dan akurasi pada video pendek (N<30) vs panjang (N≥30).', wide: true },
-      { file: '05_precision_recall_f1_per_class.png', title: '5. Precision, Recall, & F1-Score per 29 Kelas', desc: 'Perbandingan F1-Score dan selisih ΔF1 (D01 − A00) pada seluruh 29 kata SIBI.', wide: true },
-      { file: '04_confusion_matrix.png', title: '4. Confusion Matrix 29×29 Berdampingan (%)', desc: 'Matriks konfusi ternormalisasi per baris: Kiri = Model A (D01 Duplicate), Kanan = Model B (A00 Zero-Pad).', wide: true },
+      { file: '01_train_vs_val_loss.png', title: '1. Training Loss vs Validation Loss', desc: 'Kurva Cross-Entropy murni per fold & rata-rata 5 fold (±SD).' },
+      { file: '02_train_vs_val_accuracy.png', title: '2. Training Accuracy vs Validation Accuracy', desc: 'Akurasi train & validasi serta generalization gap pada 5 fold.' },
+      { file: '03_val_loss_per_epoch.png', title: '3. Validation Loss per Epoch & Early Stopping', desc: 'Penanda min val loss, best val F1 (★), dan titik early stopping per fold.' },
+      { file: '06_learning_rate_per_epoch.png', title: '6. Learning Rate per Epoch (Skala Log) & Respons Val Loss', desc: 'Jadwal penurunan LR (ReduceLROnPlateau) dan respons val loss pada Fold 0 & 2.' },
+      { file: '07_perbandingan_5_fold.png', title: '7. Konsistensi 5-Fold CV & Panjang Video', desc: 'Accuracy, Macro-Precision, Macro-Recall, Macro-F1, Val Loss terbaik, dan subset N<30 vs N≥30.' },
+      { file: '05_precision_recall_f1_per_class.png', title: '5. Precision, Recall, & F1-Score per 29 Kelas', desc: 'Skor Precision, Recall, dan F1-Score per kelas diurutkan dari F1 terendah ke tertinggi.' },
+      { file: '04_confusion_matrix.png', title: '4. Confusion Matrix 29×29 Ternormalisasi (%)', desc: 'Matriks konfusi ternormalisasi per baris (%) untuk seluruh 29 kata SIBI.' },
     ];
+
+    let chartViewMode = 'side_by_side';
 
     function renderChartsTab() {
       const grid = $('charts-grid');
       if (!grid) return;
-      grid.innerHTML = EVAL_CHARTS.map((c) => `
-        <div class="chart-card ${c.wide ? 'wide' : ''}">
-          <div class="card-title" style="margin-bottom:0;">
-            <span>${c.title}</span>
-            <a class="btn btn-sm" href="/static/charts/${c.file}" target="_blank" style="text-decoration:none;">Buka Tab Baru</a>
+
+      if (chartViewMode === 'side_by_side') {
+        grid.innerHTML = EVAL_CHARTS.map((c) => `
+          <div class="chart-card wide">
+            <div class="card-title" style="margin-bottom:0;">
+              <span>${c.title}</span>
+              <span class="muted-hint">${c.desc}</span>
+            </div>
+            <div class="models-compare" style="gap:14px;">
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:0.84rem;color:var(--accent-a);">Model A — D01 Duplicate (97.23%)</strong>
+                  <a class="btn btn-sm" href="/static/charts/d01_duplicate/${c.file}" target="_blank" style="text-decoration:none;">Buka</a>
+                </div>
+                <img src="/static/charts/d01_duplicate/${c.file}" alt="${c.title} - D01 Duplicate" loading="lazy" onclick="openLightbox(this.src)" />
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:0.84rem;color:var(--accent-b);">Model B — A00 Zero-Pad (96.78%)</strong>
+                  <a class="btn btn-sm" href="/static/charts/a00_zeropad/${c.file}" target="_blank" style="text-decoration:none;">Buka</a>
+                </div>
+                <img src="/static/charts/a00_zeropad/${c.file}" alt="${c.title} - A00 Zero-Pad" loading="lazy" onclick="openLightbox(this.src)" />
+              </div>
+            </div>
           </div>
-          <div class="chart-caption">${c.desc}</div>
-          <img src="/static/charts/${c.file}" alt="${c.title}" loading="lazy" onclick="openLightbox(this.src)" />
-        </div>
-      `).join('');
+        `).join('');
+      } else {
+        const isA = chartViewMode === 'd01_duplicate';
+        const label = isA ? 'Model A — D01 Duplicate (97.23%)' : 'Model B — A00 Zero-Pad (96.78%)';
+        const col = isA ? 'var(--accent-a)' : 'var(--accent-b)';
+        grid.innerHTML = EVAL_CHARTS.map((c) => `
+          <div class="chart-card wide">
+            <div class="card-title" style="margin-bottom:0;">
+              <span>${c.title} · <span style="color:${col};">${label}</span></span>
+              <a class="btn btn-sm" href="/static/charts/${chartViewMode}/${c.file}" target="_blank" style="text-decoration:none;">Buka Tab Baru</a>
+            </div>
+            <div class="chart-caption">${c.desc}</div>
+            <img src="/static/charts/${chartViewMode}/${c.file}" alt="${c.title}" loading="lazy" onclick="openLightbox(this.src)" />
+          </div>
+        `).join('');
+      }
     }
+
+    document.querySelectorAll('[data-chart-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        chartViewMode = btn.dataset.chartView;
+        document.querySelectorAll('[data-chart-view]').forEach((b) => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        renderChartsTab();
+      });
+    });
 
     function openLightbox(src) {
       $('lightbox-img').src = src;
