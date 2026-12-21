@@ -53,6 +53,19 @@ DEFAULT_BUNDLES = [
 ]
 
 
+def _pad_to_square(frame: np.ndarray) -> np.ndarray:
+    """Samakan rasio aspek menjadi 1:1 persegi (seperti dataset 800x800..1000x1000) tanpa distorsi Y/X."""
+    h, w = frame.shape[:2]
+    if h == w:
+        return frame
+    size = max(h, w)
+    top = (size - h) // 2
+    bottom = size - h - top
+    left = (size - w) // 2
+    right = size - w - left
+    return cv2.copyMakeBorder(frame, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+
+
 def _pack_holistic_result(res: Any, lips_indices: list[int]) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Konversi hasil mp.solutions.holistic.process() -> (vec345, comp_mask4, overlay_2d)."""
     vec = np.zeros(N_FEAT, dtype=np.float32)
@@ -466,6 +479,7 @@ class DualModelEngine:
                 break
             if mirror:
                 frame = cv2.flip(frame, 1)
+            frame = _pad_to_square(frame)
             frames_rgb.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
         cap.release()
 

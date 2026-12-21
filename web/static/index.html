@@ -141,11 +141,13 @@
       gap: 8px;
     }
 
-    /* Camera Stage */
+    /* Camera Stage (1:1 persegi agar rasio X/Y identik dengan dataset 800x800..1000x1000) */
     .stage {
       position: relative;
       width: 100%;
-      aspect-ratio: 4 / 3;
+      max-width: 480px;
+      margin: 0 auto;
+      aspect-ratio: 1 / 1;
       background: #020617;
       border-radius: 12px;
       overflow: hidden;
@@ -959,7 +961,7 @@
     <img id="lightbox-img" src="" alt="Perbesar Grafik" />
   </div>
 
-  <canvas id="capture-canvas" width="480" height="360" style="display:none;"></canvas>
+  <canvas id="capture-canvas" width="384" height="384" style="display:none;"></canvas>
 
   <script>
     // Koneksi skeleton tangan (21 titik MediaPipe Hands)
@@ -1140,9 +1142,8 @@
 
     function drawOverlay(overlay) {
       const canvas = $('rt-overlay');
-      const video = $('rt-video');
-      const w = video.videoWidth || 480;
-      const h = video.videoHeight || 360;
+      const w = 384;
+      const h = 384;
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -1217,7 +1218,13 @@
 
       const cap = $('capture-canvas');
       const ctx = cap.getContext('2d');
-      ctx.drawImage(video, 0, 0, cap.width, cap.height);
+      // Center-crop 1:1 persegi agar rasio X/Y 100% sama dengan dataset (800x800..1000x1000)
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const side = Math.min(vw, vh);
+      const sx = Math.floor((vw - side) / 2);
+      const sy = Math.floor((vh - side) / 2);
+      ctx.drawImage(video, sx, sy, side, side, 0, 0, cap.width, cap.height);
 
       waitingReply = true;
       lastSendTime = now;
