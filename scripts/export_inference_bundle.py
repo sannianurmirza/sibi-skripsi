@@ -38,29 +38,52 @@ from train_multimodal_attention import (
 DEFAULT_MODELS = [
     {
         "key": "d01_dup",
+        "run_path": "D01_m11_dup_s2024",
         "run_name": "D01_m11_dup_s2024",
         "display_name": "M11 + Duplicate (D01_s2024)",
-        "short_desc": "Varian terbaik — video pendek N<30 diperpanjang dengan duplikasi merata",
+        "short_desc": "Baseline terbaik — video pendek N<30 diperpanjang dengan duplikasi merata",
         "short_mode": "duplicate",
     },
     {
         "key": "a00_pad",
+        "run_path": "A00_m11_reference_s7",
         "run_name": "A00_m11_reference_s7",
         "display_name": "M11 Referensi + Zero-Pad (A00_s7)",
         "short_desc": "Model referensi utama — video pendek N<30 menggunakan zero post-padding",
         "short_mode": "pad",
     },
+    {
+        "key": "d01_aug",
+        "run_path": "hp_tuning_d01_dup/D_HP07_aug_ringan",
+        "run_name": "D_HP07_aug_ringan",
+        "display_name": "M11 + Dup + Aug Ringan (D_HP07)",
+        "short_desc": "Augmentasi noise 0.015 + scale 0.04 (bs=64) — unggul N<30 (94.85%) & SD rendah",
+        "short_mode": "duplicate",
+    },
+    {
+        "key": "d01_aug_reg",
+        "run_path": "hp_tuning_d01_dup/D_HP08_aug_reg",
+        "run_name": "D_HP08_aug_reg",
+        "display_name": "M11 + Dup + Aug & Reg (D_HP08)",
+        "short_desc": "Augmentasi ringan + dropout 0.35 + wd 3e-4 (bs=64) — test tertinggi tuning",
+        "short_mode": "duplicate",
+    },
 ]
 
 
+def _resolve_path(p_str: str) -> Path:
+    p = Path(p_str)
+    return p if p.is_absolute() else (BASE / p)
+
+
 def export_run(spec: dict, out_dir: Path, device: torch.device) -> Path:
-    run_dir = BASE / "results" / spec["run_name"]
+    run_dir = BASE / "results" / spec.get("run_path", spec["run_name"])
     cfg = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     pred_df = pd.read_csv(run_dir / "predictions.csv")
 
-    data_path = Path(cfg["data"])
-    meta_path = Path(cfg["meta"])
+    data_path = _resolve_path(cfg["data"])
+    meta_path = _resolve_path(cfg["meta"])
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
 
     print(f"\n=== Mengekspor {spec['run_name']} ({spec['short_mode']}) ===")
@@ -208,9 +231,12 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device verifikasi: {device}")
     out_dir = BASE / "web" / "artifacts"
+    only = set(sys.argv[1:]) if len(sys.argv) > 1 else None
     for spec in DEFAULT_MODELS:
+        if only is not None and spec["key"] not in only:
+            continue
         export_run(spec, out_dir, device)
-    print("\nSemua bundle berhasil diekspor dan terverifikasi 100%.")
+    print("\nSemua bundle terpilih berhasil diekspor dan terverifikasi 100%.")
 
 
 if __name__ == "__main__":

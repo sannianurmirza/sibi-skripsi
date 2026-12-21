@@ -411,6 +411,8 @@
 
     .model-card.model-a { border-top: 3px solid var(--accent-a); }
     .model-card.model-b { border-top: 3px solid var(--accent-b); }
+    .model-card.model-c { border-top: 3px solid var(--green); }
+    .model-card.model-d { border-top: 3px solid var(--amber); }
 
     .model-head {
       display: flex;
@@ -456,6 +458,8 @@
 
     .model-a .pred-word { color: var(--accent-a); }
     .model-b .pred-word { color: var(--accent-b); }
+    .model-c .pred-word { color: var(--green); }
+    .model-d .pred-word { color: var(--amber); }
 
     .pred-meta {
       margin-top: 4px;
@@ -503,6 +507,8 @@
 
     .model-a .topk-fill { background: var(--accent-a); }
     .model-b .topk-fill { background: var(--accent-b); }
+    .model-c .topk-fill { background: var(--green); }
+    .model-d .topk-fill { background: var(--amber); }
 
     .topk-pct {
       text-align: right;
@@ -541,6 +547,8 @@
 
     .model-a .attn-bar { background: rgba(56, 189, 248, 0.85); }
     .model-b .attn-bar { background: rgba(167, 139, 250, 0.85); }
+    .model-c .attn-bar { background: rgba(52, 211, 153, 0.85); }
+    .model-d .attn-bar { background: rgba(251, 191, 36, 0.85); }
 
     /* Transcript */
     .transcript-box {
@@ -660,6 +668,12 @@
       background: rgba(167, 139, 250, 0.22);
     }
 
+    .vocab-pill.hit-some {
+      color: #fff;
+      border-color: var(--amber);
+      background: rgba(251, 191, 36, 0.22);
+    }
+
     .vocab-pill.hit-both {
       color: #fff;
       border-color: var(--green);
@@ -729,13 +743,13 @@
   <div class="container">
     <header>
       <div class="title-group">
-        <h1>Deteksi Kata SIBI — Perbandingan 2 Model Terbaik</h1>
+        <h1>Deteksi Kata SIBI — Perbandingan 4 Model Terbaik</h1>
         <p>Multimodal BiLSTM + Temporal Attention (Hands + Upper Pose + Signer-Invariant Lips) · Ensemble 5-Fold</p>
       </div>
       <div class="meta-badges">
         <span class="badge ok" id="badge-device">Memuat...</span>
         <span class="badge info" id="badge-classes">29 Kata SIBI</span>
-        <span class="badge">D01 Duplicate vs A00 Zero-Pad</span>
+        <span class="badge" id="badge-models">D01 · A00 · D_HP07 · D_HP08</span>
       </div>
     </header>
 
@@ -804,9 +818,12 @@
             <div class="field">
               <label for="rt-commit-src">Sumber Kata ke Kalimat</label>
               <select id="rt-commit-src">
-                <option value="d01_dup">Model A — D01 Duplicate (97.23%)</option>
-                <option value="a00_pad">Model B — A00 Zero-Pad (96.78%)</option>
-                <option value="agree">Hanya Saat Kedua Model Sepakat</option>
+                <option value="d01_dup">Model A — D01 Duplicate Baseline (97.23%)</option>
+                <option value="a00_pad">Model B — A00 Zero-Pad Referensi (96.78%)</option>
+                <option value="d01_aug">Model C — D_HP07 Aug Ringan (N&lt;30: 94.85%)</option>
+                <option value="d01_aug_reg">Model D — D_HP08 Aug &amp; Reg (96.81%)</option>
+                <option value="majority">Voting Mayoritas (≥3/4 Model)</option>
+                <option value="agree">Hanya Saat Semua Model Sepakat (4/4)</option>
               </select>
             </div>
             <div class="field" style="grid-column: 1 / -1;">
@@ -829,14 +846,14 @@
         <!-- Hasil Perbandingan Real-Time -->
         <div class="card">
           <div class="card-title">
-            <span>Hasil Perbandingan Kedua Model</span>
+            <span>Hasil Perbandingan Semua Model (2×2)</span>
             <span class="muted-hint" id="rt-pred-meta">Menunggu isyarat...</span>
           </div>
 
           <div class="agreement-bar" id="rt-agree-bar">
             <div>
               <div class="agreement-main" id="rt-agree-main">Belum ada deteksi</div>
-              <div class="agreement-sub" id="rt-agree-sub">Kedua model akan dibandingkan secara bersamaan pada segmen frame yang sama.</div>
+              <div class="agreement-sub" id="rt-agree-sub">Keempat model akan dibandingkan secara bersamaan pada segmen frame yang sama.</div>
             </div>
           </div>
 
@@ -877,7 +894,7 @@
           <video id="up-video" class="upload-preview" controls></video>
 
           <div class="controls-row">
-            <button class="btn btn-primary" id="btn-run-upload" disabled>Deteksi & Bandingkan Kedua Model</button>
+            <button class="btn btn-primary" id="btn-run-upload" disabled>Deteksi & Bandingkan Semua Model</button>
             <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
               <input type="checkbox" id="chk-up-mirror" /> Flip Horizontal (Mirror)
             </label>
@@ -932,7 +949,7 @@
     <section class="card vocab-card">
       <div class="card-title">
         <span>Daftar 29 Kosakata SIBI yang Didukung</span>
-        <span class="muted-hint">Hijau: kedua model sepakat · Biru: Model A · Ungu: Model B</span>
+        <span class="muted-hint">Hijau: semua model sepakat · Kuning: sebagian model memilih kata ini</span>
       </div>
       <div class="vocab-grid" id="vocab-grid"></div>
     </section>
@@ -978,16 +995,34 @@
       });
     });
 
+    const MODEL_ORDER = ['d01_dup', 'a00_pad', 'd01_aug', 'd01_aug_reg'];
+    const MODEL_STYLE_CLS = ['model-a', 'model-b', 'model-c', 'model-d'];
+    const MODEL_SHORT_TAG = {
+      d01_dup: 'D01',
+      a00_pad: 'A00',
+      d01_aug: 'HP07',
+      d01_aug_reg: 'HP08',
+    };
+
+    function activeModelKeys(modelsMapOrList) {
+      const avail = Array.isArray(modelsMapOrList)
+        ? new Set(modelsMapOrList.map((m) => m.model_key))
+        : new Set(Object.keys(modelsMapOrList || {}));
+      const ordered = MODEL_ORDER.filter((k) => avail.has(k));
+      for (const k of avail) if (!ordered.includes(k)) ordered.push(k);
+      return ordered;
+    }
+
     function buildModelCardsHTML(containerId, modelsMeta) {
       const el = $(containerId);
-      const order = ['d01_dup', 'a00_pad'];
+      const order = activeModelKeys(modelsMeta);
       const map = Object.fromEntries((modelsMeta || []).map((m) => [m.model_key, m]));
       el.innerHTML = order.map((key, idx) => {
         const m = map[key] || { display_name: key, short_mode: '-', metrics: {} };
-        const cls = idx === 0 ? 'model-a' : 'model-b';
+        const cls = MODEL_STYLE_CLS[idx % MODEL_STYLE_CLS.length];
         const tag = m.short_mode === 'duplicate' ? 'Duplicate N<30' : 'Zero-Pad N<30';
         const bench = m.metrics && m.metrics.pooled_acc
-          ? `Uji 5-Fold: Acc ${m.metrics.pooled_acc}% · F1 ${m.metrics.pooled_f1}% (N<30: ${m.metrics.short_acc}%)`
+          ? `Acc ${m.metrics.pooled_acc}% · F1 ${m.metrics.pooled_f1}% (N<30: ${m.metrics.short_acc}%)`
           : '';
         const prefix = `${containerId}-${key}`;
         return `
@@ -1026,28 +1061,41 @@
 
     function renderComparison(containerId, agreeBarId, agreeMainId, agreeSubId, pred) {
       if (!pred || !pred.models) return;
-      const keys = ['d01_dup', 'a00_pad'];
+      const keys = activeModelKeys(pred.models);
+      const nModels = keys.length;
       const bar = $(agreeBarId);
       bar.classList.remove('agree', 'disagree');
 
-      const mA = pred.models.d01_dup;
-      const mB = pred.models.a00_pad;
+      const confs = keys.map((k) => pred.models[k]?.confidence || 0);
+      const spread = ((Math.max(...confs) - Math.min(...confs)) * 100).toFixed(1);
+
       if (pred.agreement && pred.agreed_word) {
         bar.classList.add('agree');
-        $(agreeMainId).textContent = `SEPAKAT: "${pred.agreed_word.toUpperCase()}"`;
-        const diff = Math.abs((mA.confidence - mB.confidence) * 100).toFixed(1);
-        $(agreeSubId).textContent = `Kedua model memilih kata yang sama (selisih keyakinan ${diff}%, ${pred.detection_quality.n_raw_frames} frame asli).`;
+        $(agreeMainId).textContent = `SEMUA ${nModels}/${nModels} MODEL SEPAKAT: "${pred.agreed_word.toUpperCase()}"`;
+        $(agreeSubId).textContent = `Seluruh model memilih kata yang sama (rentang keyakinan ${spread}%, ${pred.detection_quality.n_raw_frames} frame asli).`;
       } else {
-        bar.classList.add('disagree');
-        $(agreeMainId).textContent = `BERBEDA: ${(mA?.predicted_word || '—').toUpperCase()} vs ${(mB?.predicted_word || '—').toUpperCase()}`;
-        $(agreeSubId).textContent = `Periksa probabilitas Top-3 & jumlah frame (${pred.detection_quality.n_raw_frames} frame asli) untuk membandingkan keduanya.`;
+        const majW = pred.majority_word;
+        const majC = pred.majority_count || 0;
+        const summary = keys.map((k) => `${MODEL_SHORT_TAG[k] || k}:${(pred.models[k]?.predicted_word || '—').toUpperCase()}`).join(' · ');
+        if (majW && majC > nModels / 2) {
+          bar.classList.add('agree');
+          $(agreeMainId).textContent = `MAYORITAS (${majC}/${nModels}): "${majW.toUpperCase()}"`;
+        } else {
+          bar.classList.add('disagree');
+          $(agreeMainId).textContent = `HASIL BERBEDA (${nModels} MODEL)`;
+        }
+        $(agreeSubId).textContent = `${summary} (${pred.detection_quality.n_raw_frames} frame asli).`;
       }
 
+      const wordSet = new Set();
       for (const key of keys) {
         const m = pred.models[key];
         if (!m) continue;
+        if (m.predicted_word) wordSet.add(m.predicted_word);
         const prefix = `${containerId}-${key}`;
-        $(`${prefix}-word`).textContent = m.predicted_word || '—';
+        const wEl = $(`${prefix}-word`);
+        if (!wEl) continue;
+        wEl.textContent = m.predicted_word || '—';
         $(`${prefix}-conf`).textContent = `Keyakinan: ${(m.confidence * 100).toFixed(1)}%`;
         $(`${prefix}-folds`).textContent = `Fold: ${m.fold_agreement}`;
         $(`${prefix}-ms`).textContent = `${m.latency_ms} ms`;
@@ -1069,16 +1117,15 @@
         }).join('');
       }
 
-      highlightVocab(mA?.predicted_word, mB?.predicted_word);
+      highlightVocab(wordSet, pred.agreement ? pred.agreed_word : null);
     }
 
-    function highlightVocab(wordA, wordB) {
+    function highlightVocab(wordSet, agreedWord) {
       document.querySelectorAll('.vocab-pill').forEach((el) => {
-        el.classList.remove('hit-a', 'hit-b', 'hit-both');
+        el.classList.remove('hit-a', 'hit-b', 'hit-some', 'hit-both');
         const w = el.dataset.word;
-        if (w === wordA && w === wordB) el.classList.add('hit-both');
-        else if (w === wordA) el.classList.add('hit-a');
-        else if (w === wordB) el.classList.add('hit-b');
+        if (agreedWord && w === agreedWord) el.classList.add('hit-both');
+        else if (wordSet && wordSet.has(w)) el.classList.add('hit-some');
       });
     }
 
@@ -1377,7 +1424,7 @@
       if (!selectedFile) return;
       const btn = $('btn-run-upload');
       btn.disabled = true;
-      btn.textContent = 'Memproses MediaPipe & 2 Model...';
+      btn.textContent = 'Memproses MediaPipe & 4 Model...';
       $('up-status').textContent = 'Memproses...';
 
       try {
@@ -1397,14 +1444,14 @@
         $('q-pose').textContent = `${q.pose_pct}%`;
         $('q-lips').textContent = `${q.lips_pct}%`;
         $('up-timing').textContent =
-          `Waktu MediaPipe: ${data.mediapipe_ms} ms · Inferensi 2 model (10 fold total): ${data.total_inference_ms} ms · Total: ${data.total_ms} ms`;
+          `Waktu MediaPipe: ${data.mediapipe_ms} ms · Inferensi ${data.n_models || 4} model (${(data.n_models || 4) * 5} fold): ${data.total_inference_ms} ms · Total: ${data.total_ms} ms`;
         $('up-status').textContent = `Selesai (${data.total_ms} ms)`;
       } catch (err) {
         alert('Error: ' + err.message);
         $('up-status').textContent = 'Gagal';
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Deteksi & Bandingkan Kedua Model';
+        btn.textContent = 'Deteksi & Bandingkan Semua Model';
       }
     });
 

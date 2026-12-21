@@ -48,6 +48,8 @@ ARTIFACTS_DIR = BASE / "web" / "artifacts"
 DEFAULT_BUNDLES = [
     ARTIFACTS_DIR / "d01_dup_bundle.pt",
     ARTIFACTS_DIR / "a00_pad_bundle.pt",
+    ARTIFACTS_DIR / "d01_aug_bundle.pt",
+    ARTIFACTS_DIR / "d01_aug_reg_bundle.pt",
 ]
 
 
@@ -422,13 +424,27 @@ class DualModelEngine:
             results[key] = ens.predict_from_norm(X_norm, det_mask, fm, top_k=top_k)
 
         keys = list(results.keys())
-        words = [results[k]["predicted_word"] for k in keys]
-        agreement = len(set(words)) == 1 and words[0] is not None
+        words = [results[k]["predicted_word"] for k in keys if results[k]["predicted_word"] is not None]
+        n_models = len(keys)
+        agreement = len(words) == n_models and len(set(words)) == 1 and n_models > 0
+
+        majority_word: str | None = None
+        majority_count = 0
+        if words:
+            counts: dict[str, int] = {}
+            for w in words:
+                counts[w] = counts.get(w, 0) + 1
+            best_w, best_c = max(counts.items(), key=lambda kv: kv[1])
+            majority_word = best_w
+            majority_count = best_c
 
         return {
             "models": results,
+            "n_models": n_models,
             "agreement": agreement,
             "agreed_word": words[0] if agreement else None,
+            "majority_word": majority_word,
+            "majority_count": majority_count,
             "detection_quality": quality,
             "total_inference_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
@@ -545,7 +561,8 @@ class RealtimeSession:
             self.conf_threshold = float(np.clip(float(cfg["conf_threshold"]), 0.2, 0.98))
         if "mirror" in cfg:
             self.mirror = bool(cfg["mirror"])
-        if "commit_source" in cfg and cfg["commit_source"] in ("d01_dup", "a00_pad", "agree"):
+        valid_sources = set(self.engine.models.keys()) | {"agree", "majority"}
+        if "commit_source" in cfg and cfg["commit_source"] in valid_sources:
             self.commit_source = cfg["commit_source"]
 
     def start_manual_record(self, target_frames: int = 36) -> None:
@@ -611,16 +628,28 @@ class RealtimeSession:
         return motion
 
     def _pick_committed_word(self, pred: dict[str, Any]) -> tuple[str | None, float]:
-        m_dup = pred["models"].get("d01_dup")
-        m_pad = pred["models"].get("a00_pad")
+        models_map = pred["models"]
         if self.commit_source == "agree":
-            if pred["agreement"] and m_dup and m_pad:
-                conf = min(m_dup["confidence"], m_pad["confidence"])
-                if conf >= self.conf_threshold:
-                    return pred["agreed_word"], conf
+            if pred["agreement"] and pred.get("agreed_word"):
+                confs = [m["confidence"] for m in models_map.values()]
+                min_conf = min(confs) if confs else 0.0
+                if min_conf >= self.conf_threshold:
+                    return pred["agreed_word"], min_conf
             return None, 0.0
 
-        chosen = m_dup if self.commit_source == "d01_dup" else m_pad
+        if self.commit_source == "majority":
+            maj_w = pred.get("majority_word")
+            maj_c = int(pred.get("majority_count", 0))
+            n_m = int(pred.get("n_models", len(models_map)))
+            need = (n_m // 2) + 1
+            if maj_w and maj_c >= need:
+                confs = [m["confidence"] for m in models_map.values() if m["predicted_word"] == maj_w]
+                avg_conf = float(np.mean(confs)) if confs else 0.0
+                if avg_conf >= self.conf_threshold:
+                    return maj_w, avg_conf
+            return None, 0.0
+
+        chosen = models_map.get(self.commit_source)
         if chosen and chosen["predicted_word"] and chosen["confidence"] >= self.conf_threshold:
             return chosen["predicted_word"], chosen["confidence"]
         return None, 0.0
