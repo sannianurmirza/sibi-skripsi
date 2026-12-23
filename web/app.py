@@ -34,16 +34,20 @@ engine: DualModelEngine | None = None
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     global engine
-    print("[SIBI Web] Memuat kedua model ensemble (5-fold x 2)...")
+    print("[SIBI Web] Memuat model ensemble 4 kategori SIBI (Kata, Imbuhan, Alfabet, Angka)...")
     device_pref = os.environ.get("SIBI_DEVICE", "auto")
     engine = DualModelEngine(device_str=device_pref)
     meta = engine.metadata()
-    print(f"[SIBI Web] Siap! Device={meta['device']} | Kelas={meta['n_classes']} | Model={[m['run_name'] for m in meta['models']]}")
+    summary = {
+        tk: [m["run_name"] for m in tv["models"]]
+        for tk, tv in meta["tasks"].items()
+    }
+    print(f"[SIBI Web] Siap! Device={meta['device']} | Tasks={summary}")
     yield
     print("[SIBI Web] Server dihentikan.")
 
 
-app = FastAPI(title="Deteksi Kata SIBI — Perbandingan 2 Model Terbaik", lifespan=lifespan)
+app = FastAPI(title="Deteksi SIBI (Kata, Imbuhan, Alfabet, & Angka) — Perbandingan Model Terbaik", lifespan=lifespan)
 
 STATIC_DIR = WEB_DIR / "static"
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
@@ -66,9 +70,12 @@ async def get_info():
 async def predict_video(
     file: UploadFile = File(...),
     mirror: bool = Form(False),
+    task: str = Form("kata"),
 ):
     if engine is None:
         raise HTTPException(status_code=503, detail="Model belum selesai dimuat.")
+    if task not in engine.tasks:
+        raise HTTPException(status_code=400, detail=f"Mode tugas tidak dikenal: {task}")
 
     suffix = Path(file.filename or "video.mp4").suffix.lower() or ".mp4"
     allowed = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
@@ -84,7 +91,7 @@ async def predict_video(
             tmp.write(data)
             tmp_path = Path(tmp.name)
 
-        result = await run_in_threadpool(engine.predict_video_file, tmp_path, mirror)
+        result = await run_in_threadpool(engine.predict_video_file, tmp_path, mirror, task)
         result["filename"] = file.filename
         return result
     except HTTPException:
@@ -125,6 +132,7 @@ async def ws_realtime(websocket: WebSocket):
                     await websocket.send_json(
                         {
                             "type": "config_ack",
+                            "task": session.task,
                             "mode": session.mode,
                             "conf_threshold": session.conf_threshold,
                             "mirror": session.mirror,

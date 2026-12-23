@@ -36,8 +36,11 @@ from train_multimodal_attention import (
 )
 
 DEFAULT_MODELS = [
+    # --- KATA SIBI (29 Kelas) ---
     {
         "key": "d01_dup",
+        "task": "kata",
+        "results_root": "results",
         "run_path": "D01_m11_dup_s2024",
         "run_name": "D01_m11_dup_s2024",
         "display_name": "M11 + Duplicate (D01_s2024)",
@@ -46,6 +49,8 @@ DEFAULT_MODELS = [
     },
     {
         "key": "a00_pad",
+        "task": "kata",
+        "results_root": "results",
         "run_path": "A00_m11_reference_s7",
         "run_name": "A00_m11_reference_s7",
         "display_name": "M11 Referensi + Zero-Pad (A00_s7)",
@@ -54,6 +59,8 @@ DEFAULT_MODELS = [
     },
     {
         "key": "d01_aug",
+        "task": "kata",
+        "results_root": "results",
         "run_path": "hp_tuning_d01_dup/D_HP07_aug_ringan",
         "run_name": "D_HP07_aug_ringan",
         "display_name": "M11 + Dup + Aug Ringan (D_HP07)",
@@ -62,11 +69,96 @@ DEFAULT_MODELS = [
     },
     {
         "key": "d01_aug_reg",
+        "task": "kata",
+        "results_root": "results",
         "run_path": "hp_tuning_d01_dup/D_HP08_aug_reg",
         "run_name": "D_HP08_aug_reg",
         "display_name": "M11 + Dup + Aug & Reg (D_HP08)",
         "short_desc": "Augmentasi ringan + dropout 0.35 + wd 3e-4 (bs=64) — test tertinggi tuning",
         "short_mode": "duplicate",
+    },
+    # --- IMBUHAN / AFFIX SIBI (18 Kelas) ---
+    {
+        "key": "affix_d01_dup",
+        "task": "affix",
+        "results_root": "results_affix",
+        "run_path": "D01_affix_m11_dup_s2024",
+        "run_name": "D01_affix_m11_dup_s2024",
+        "display_name": "Affix M11 + Duplicate (D01_s2024)",
+        "short_desc": "Model Affix terbaik (sama dgn D01 Kata) — Duplicate N<30, Pooled Acc 86.42%",
+        "short_mode": "duplicate",
+    },
+    {
+        "key": "affix_a00_pad",
+        "task": "affix",
+        "results_root": "results_affix",
+        "run_path": "A00_affix_m11_pad_s7",
+        "run_name": "A00_affix_m11_pad_s7",
+        "display_name": "Affix M11 + Zero-Pad (A00_s7)",
+        "short_desc": "Pembanding Zero-Pad terbaik (sama dgn A00 Kata) — Pooled Acc 85.78%",
+        "short_mode": "pad",
+    },
+    {
+        "key": "affix_af03_conv",
+        "task": "affix",
+        "results_root": "results_affix",
+        "run_path": "eksperimen_peningkatan/AF03_conv1d",
+        "run_name": "AF03_conv1d",
+        "display_name": "Affix M11 + Dup + Conv1D (AF03)",
+        "short_desc": "Residual Conv1D (k=3) — Val Loss terbaik (0.445) & Fold 3 tertinggi (83.70%)",
+        "short_mode": "duplicate",
+    },
+    {
+        "key": "affix_af05_reg",
+        "task": "affix",
+        "results_root": "results_affix",
+        "run_path": "eksperimen_peningkatan/AF05_reg_strong",
+        "run_name": "AF05_reg_strong",
+        "display_name": "Affix M11 + Dup + Reg Kuat (AF05)",
+        "short_desc": "Regularisasi dropout 0.40 + wd 5e-4 + bs=64 — Val F1 89.71%",
+        "short_mode": "duplicate",
+    },
+    # --- ALPHABET SIBI (26 Kelas: a-z) ---
+    {
+        "key": "alphabet_d01_dup",
+        "task": "alphabet",
+        "results_root": "results_alphabet",
+        "run_path": "D01_alphabet_m11_dup_s999",
+        "run_name": "D01_alphabet_m11_dup_s999",
+        "display_name": "Alphabet M11 + Duplicate (D01_s999)",
+        "short_desc": "Model Alphabet terbaik (sama dgn D01 Kata) — Duplicate N<30, Pooled Acc 93.03%",
+        "short_mode": "duplicate",
+    },
+    {
+        "key": "alphabet_a00_pad",
+        "task": "alphabet",
+        "results_root": "results_alphabet",
+        "run_path": "A00_alphabet_m11_pad_s2024",
+        "run_name": "A00_alphabet_m11_pad_s2024",
+        "display_name": "Alphabet M11 + Zero-Pad (A00_s2024)",
+        "short_desc": "Pembanding Zero-Pad terbaik Alphabet — Pooled Acc 92.07%",
+        "short_mode": "pad",
+    },
+    # --- NUMBER SIBI (41 Kelas: 1-90 & satuan-triliun) ---
+    {
+        "key": "number_d01_dup",
+        "task": "number",
+        "results_root": "results_number",
+        "run_path": "D01_number_m11_dup_s999",
+        "run_name": "D01_number_m11_dup_s999",
+        "display_name": "Number M11 + Duplicate (D01_s999)",
+        "short_desc": "Model Number terbaik (sama dgn D01 Kata) — Duplicate N<30, Pooled Acc 93.38%",
+        "short_mode": "duplicate",
+    },
+    {
+        "key": "number_a00_pad",
+        "task": "number",
+        "results_root": "results_number",
+        "run_path": "A00_number_m11_pad_s123",
+        "run_name": "A00_number_m11_pad_s123",
+        "display_name": "Number M11 + Zero-Pad (A00_s123)",
+        "short_desc": "Pembanding Zero-Pad terbaik Number — Pooled Acc 93.52%",
+        "short_mode": "pad",
     },
 ]
 
@@ -77,7 +169,8 @@ def _resolve_path(p_str: str) -> Path:
 
 
 def export_run(spec: dict, out_dir: Path, device: torch.device) -> Path:
-    run_dir = BASE / "results" / spec.get("run_path", spec["run_name"])
+    results_root = spec.get("results_root", "results")
+    run_dir = BASE / results_root / spec.get("run_path", spec["run_name"])
     cfg = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
     summary = json.loads((run_dir / "summary.json").read_text(encoding="utf-8"))
     pred_df = pd.read_csv(run_dir / "predictions.csv")
@@ -184,6 +277,7 @@ def export_run(spec: dict, out_dir: Path, device: torch.device) -> Path:
 
     bundle = {
         "model_key": spec["key"],
+        "task": spec.get("task", "kata"),
         "run_name": spec["run_name"],
         "display_name": spec["display_name"],
         "short_desc": spec["short_desc"],

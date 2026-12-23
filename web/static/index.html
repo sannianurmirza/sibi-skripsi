@@ -109,6 +109,68 @@
       box-shadow: 0 2px 10px rgba(56, 189, 248, 0.25);
     }
 
+    .top-nav-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .top-nav-row .tabs {
+      margin-bottom: 0;
+    }
+
+    .task-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .task-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .task-btn.active[data-task="kata"] {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.28);
+    }
+
+    .task-btn.active[data-task="affix"] {
+      background: linear-gradient(135deg, #10b981, #0d9488);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.28);
+    }
+
+    .task-btn.active[data-task="alphabet"] {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.28);
+    }
+
+    .task-btn.active[data-task="number"] {
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(139, 92, 246, 0.28);
+    }
+
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
 
@@ -745,20 +807,29 @@
   <div class="container">
     <header>
       <div class="title-group">
-        <h1>Deteksi Kata SIBI — Perbandingan 4 Model Terbaik</h1>
-        <p>Multimodal BiLSTM + Temporal Attention (Hands + Upper Pose + Signer-Invariant Lips) · Ensemble 5-Fold</p>
+        <h1>Deteksi SIBI (4 Kategori) — Perbandingan Model Terbaik</h1>
+        <p>Kata (29) · Imbuhan (18) · Alfabet (26) · Angka (41) — Multimodal BiLSTM + Temporal Attention · Ensemble 5-Fold</p>
       </div>
       <div class="meta-badges">
         <span class="badge ok" id="badge-device">Memuat...</span>
         <span class="badge info" id="badge-classes">29 Kata SIBI</span>
-        <span class="badge" id="badge-models">D01 · A00 · D_HP07 · D_HP08</span>
+        <span class="badge" id="badge-models">D01 · A00 · HP07 · HP08</span>
       </div>
     </header>
 
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="realtime">Kamera Real-Time</button>
-      <button class="tab-btn" data-tab="upload">Upload Video Uji</button>
-      <button class="tab-btn" data-tab="charts">7 Grafik Evaluasi</button>
+    <div class="top-nav-row">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="realtime">Kamera Real-Time</button>
+        <button class="tab-btn" data-tab="upload">Upload Video Uji</button>
+        <button class="tab-btn" data-tab="charts">7 Grafik Evaluasi</button>
+      </div>
+
+      <div class="task-switcher" id="task-switcher" title="Pilih kategori deteksi SIBI">
+        <button class="task-btn active" data-task="kata">Kata (29)</button>
+        <button class="task-btn" data-task="affix">Imbuhan (18)</button>
+        <button class="task-btn" data-task="alphabet">Alfabet (26)</button>
+        <button class="task-btn" data-task="number">Angka (41)</button>
+      </div>
     </div>
 
     <!-- TAB 1: REALTIME -->
@@ -776,7 +847,7 @@
             <canvas id="rt-overlay"></canvas>
             <div class="stage-placeholder" id="rt-placeholder">
               <div style="font-size:1.05rem;font-weight:700;color:var(--text);">Kamera belum aktif</div>
-              <div style="font-size:0.84rem;max-width:340px;">
+              <div style="font-size:0.84rem;max-width:340px;" id="rt-placeholder-desc">
                 Klik <b>Mulai Kamera</b> di bawah, posisikan bahu hingga kepala terlihat jelas, lalu peragakan salah satu dari 29 kata SIBI.
               </div>
             </div>
@@ -883,7 +954,7 @@
       <div class="grid-main">
         <div class="card">
           <div class="card-title">
-            <span>Upload Video Kata SIBI</span>
+            <span id="up-card-title">Upload Video Kata SIBI</span>
             <span class="muted-hint">.mp4 · .avi · .mov · .webm</span>
           </div>
 
@@ -933,7 +1004,7 @@
     <section id="tab-charts" class="tab-panel">
       <div class="card" style="margin-bottom:16px;">
         <div class="card-title" style="flex-wrap:wrap;">
-          <span>7 Grafik Evaluasi Terpisah — Model A (D01 Duplicate) & Model B (A00 Zero-Pad)</span>
+          <span id="charts-title">7 Grafik Evaluasi Terpisah — Model A (D01 Duplicate) & Model B (A00 Zero-Pad)</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-sm btn-primary" data-chart-view="side_by_side">Terpisah Berdampingan</button>
             <button class="btn btn-sm" data-chart-view="d01_duplicate">Hanya D01 Duplicate</button>
@@ -947,11 +1018,11 @@
       <div class="charts-grid" id="charts-grid"></div>
     </section>
 
-    <!-- Kosakata 29 Kata -->
+    <!-- Kosakata Aktif (29 Kata / 18 Imbuhan) -->
     <section class="card vocab-card">
       <div class="card-title">
-        <span>Daftar 29 Kosakata SIBI yang Didukung</span>
-        <span class="muted-hint">Hijau: semua model sepakat · Kuning: sebagian model memilih kata ini</span>
+        <span id="vocab-title">Daftar 29 Kosakata SIBI yang Didukung</span>
+        <span class="muted-hint">Hijau: semua model sepakat · Kuning: sebagian model memilih label ini</span>
       </div>
       <div class="vocab-grid" id="vocab-grid"></div>
     </section>
@@ -976,6 +1047,7 @@
     const POSE_UPPER_CONNS = [[1,2],[1,3],[3,5],[2,4],[4,6]];
 
     let appInfo = null;
+    let currentTask = 'kata';
     let ws = null;
     let mediaStream = null;
     let isRunning = false;
@@ -997,23 +1069,116 @@
       });
     });
 
-    const MODEL_ORDER = ['d01_dup', 'a00_pad', 'd01_aug', 'd01_aug_reg'];
+    const MODEL_ORDER_BY_TASK = {
+      kata: ['d01_dup', 'a00_pad', 'd01_aug', 'd01_aug_reg'],
+      affix: ['affix_d01_dup', 'affix_a00_pad', 'affix_af03_conv', 'affix_af05_reg'],
+      alphabet: ['alphabet_d01_dup', 'alphabet_a00_pad'],
+      number: ['number_d01_dup', 'number_a00_pad'],
+    };
     const MODEL_STYLE_CLS = ['model-a', 'model-b', 'model-c', 'model-d'];
     const MODEL_SHORT_TAG = {
       d01_dup: 'D01',
       a00_pad: 'A00',
       d01_aug: 'HP07',
       d01_aug_reg: 'HP08',
+      affix_d01_dup: 'D01',
+      affix_a00_pad: 'A00',
+      affix_af03_conv: 'AF03',
+      affix_af05_reg: 'AF05',
+      alphabet_d01_dup: 'D01',
+      alphabet_a00_pad: 'A00',
+      number_d01_dup: 'D01',
+      number_a00_pad: 'A00',
+    };
+    const TASK_UI_META = {
+      kata: { unit: 'Kata SIBI', noun: 'kata', short: 'Kata' },
+      affix: { unit: 'Imbuhan / Affix SIBI', noun: 'imbuhan (affix)', short: 'Affix' },
+      alphabet: { unit: 'Alfabet SIBI', noun: 'huruf alfabet (a–z)', short: 'Alphabet' },
+      number: { unit: 'Angka / Number SIBI', noun: 'angka / bilangan', short: 'Number' },
     };
 
-    function activeModelKeys(modelsMapOrList) {
+    function activeTaskMeta() {
+      if (!appInfo) return null;
+      if (appInfo.tasks && appInfo.tasks[currentTask]) return appInfo.tasks[currentTask];
+      return {
+        task: 'kata',
+        label: 'Kata SIBI',
+        default_model: 'd01_dup',
+        label_names: appInfo.label_names || [],
+        n_classes: appInfo.n_classes || 0,
+        models: appInfo.models || [],
+      };
+    }
+
+    function activeModelKeys(modelsMapOrList, taskKey = currentTask) {
       const avail = Array.isArray(modelsMapOrList)
         ? new Set(modelsMapOrList.map((m) => m.model_key))
         : new Set(Object.keys(modelsMapOrList || {}));
-      const ordered = MODEL_ORDER.filter((k) => avail.has(k));
+      const prefOrder = MODEL_ORDER_BY_TASK[taskKey] || [];
+      const ordered = prefOrder.filter((k) => avail.has(k));
       for (const k of avail) if (!ordered.includes(k)) ordered.push(k);
       return ordered;
     }
+
+    function updateCommitSelect(modelsMeta) {
+      const sel = $('rt-commit-src');
+      const keys = activeModelKeys(modelsMeta);
+      const map = Object.fromEntries((modelsMeta || []).map((m) => [m.model_key, m]));
+      const letters = ['A', 'B', 'C', 'D'];
+      const n = keys.length;
+      const opts = keys.map((k, idx) => {
+        const m = map[k];
+        const acc = m?.metrics?.pooled_acc ? ` (${m.metrics.pooled_acc}%)` : '';
+        return `<option value="${k}">Model ${letters[idx] || idx + 1} — ${m.display_name}${acc}</option>`;
+      });
+      if (n >= 3) {
+        opts.push(`<option value="majority">Voting Mayoritas (≥${Math.floor(n / 2) + 1}/${n} Model)</option>`);
+      }
+      opts.push(`<option value="agree">Hanya Saat Semua Model Sepakat (${n}/${n})</option>`);
+      sel.innerHTML = opts.join('');
+    }
+
+    function switchTask(newTask) {
+      if (!appInfo || !appInfo.tasks || !appInfo.tasks[newTask]) return;
+      currentTask = newTask;
+
+      document.querySelectorAll('.task-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.task === currentTask);
+      });
+
+      const tm = activeTaskMeta();
+      const ui = TASK_UI_META[currentTask] || TASK_UI_META.kata;
+      const nModels = (tm.models || []).length;
+      const shortTags = activeModelKeys(tm.models).map((k) => MODEL_SHORT_TAG[k] || k).join(' · ');
+
+      $('badge-classes').textContent = `${tm.n_classes} ${ui.unit}`;
+      $('badge-models').textContent = shortTags;
+      $('up-card-title').textContent = `Upload Video ${ui.unit}`;
+      $('vocab-title').textContent = `Daftar ${tm.n_classes} ${ui.unit} yang Didukung`;
+      $('rt-placeholder-desc').innerHTML = `Klik <b>Mulai Kamera</b> di bawah, posisikan bahu hingga kepala terlihat jelas, lalu peragakan salah satu dari ${tm.n_classes} ${ui.noun} SIBI.`;
+
+      buildModelCardsHTML('rt-compare-cards', tm.models);
+      buildModelCardsHTML('up-compare-cards', tm.models);
+      updateCommitSelect(tm.models);
+
+      $('rt-agree-bar').classList.remove('agree', 'disagree');
+      $('rt-agree-main').textContent = `Mode aktif: ${ui.unit} (${tm.n_classes} kelas)`;
+      $('rt-agree-sub').textContent = `Seluruh ${nModels} model ${ui.short} akan dibandingkan secara bersamaan pada segmen frame yang sama.`;
+      $('up-agree-bar').classList.remove('agree', 'disagree');
+      $('up-agree-main').textContent = `Unggah video ${ui.noun} untuk membandingkan`;
+      $('up-agree-sub').textContent = `Video pendek (N<30) akan diproses sebagai Duplicate pada Model A dan Zero-Pad pada Model B.`;
+
+      $('vocab-grid').innerHTML = tm.label_names
+        .map((w) => `<span class="vocab-pill" data-word="${w}">${w}</span>`)
+        .join('');
+
+      renderChartsTab();
+      sendConfig();
+    }
+
+    document.querySelectorAll('.task-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTask(btn.dataset.task));
+    });
 
     function buildModelCardsHTML(containerId, modelsMeta) {
       const el = $(containerId);
@@ -1193,6 +1358,7 @@
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       ws.send(JSON.stringify({
         type: 'config',
+        task: currentTask,
         mode: $('rt-mode').value,
         conf_threshold: Number($('rt-thresh').value) / 100,
         mirror: $('chk-flip-model').checked,
@@ -1313,12 +1479,12 @@
           updateStateHUD(msg);
           drawOverlay(msg.overlay);
 
-          if (msg.prediction) {
+          if (msg.prediction && (!msg.prediction.task || msg.prediction.task === currentTask)) {
             renderComparison('rt-compare-cards', 'rt-agree-bar', 'rt-agree-main', 'rt-agree-sub', msg.prediction);
             $('rt-pred-meta').textContent =
               `${msg.prediction.detection_quality.n_raw_frames} frame · inferensi ${msg.prediction.total_inference_ms} ms`;
           }
-          if (msg.committed_word) {
+          if (msg.committed_word && (!msg.task || msg.task === currentTask)) {
             transcript.push(msg.committed_word);
             renderTranscript();
           }
@@ -1438,6 +1604,7 @@
         const fd = new FormData();
         fd.append('file', selectedFile);
         fd.append('mirror', $('chk-up-mirror').checked ? 'true' : 'false');
+        fd.append('task', currentTask);
 
         const resp = await fetch('/api/predict', { method: 'POST', body: fd });
         const data = await resp.json();
@@ -1468,39 +1635,106 @@
         const res = await fetch('/api/info');
         appInfo = await res.json();
         $('badge-device').textContent = `Device: ${appInfo.device.toUpperCase()}`;
-        $('badge-classes').textContent = `${appInfo.n_classes} Kata SIBI`;
 
-        buildModelCardsHTML('rt-compare-cards', appInfo.models);
-        buildModelCardsHTML('up-compare-cards', appInfo.models);
+        // Nonaktifkan tombol task yang bundlenya belum tersedia
+        const availTasks = new Set(appInfo.available_tasks || ['kata']);
+        document.querySelectorAll('.task-btn').forEach((btn) => {
+          const ok = availTasks.has(btn.dataset.task);
+          btn.disabled = !ok;
+          btn.style.opacity = ok ? '1' : '0.45';
+        });
 
-        $('vocab-grid').innerHTML = appInfo.label_names
-          .map((w) => `<span class="vocab-pill" data-word="${w}">${w}</span>`)
-          .join('');
+        switchTask(appInfo.default_task || 'kata');
       } catch (err) {
         $('badge-device').textContent = 'Gagal konek server';
         console.error(err);
       }
     }
 
-    // Render 7 Grafik Evaluasi (Terpisah untuk masing-masing metode)
-    const EVAL_CHARTS = [
-      { file: '01_train_vs_val_loss.png', title: '1. Training Loss vs Validation Loss', desc: 'Kurva Cross-Entropy murni per fold & rata-rata 5 fold (±SD).' },
-      { file: '02_train_vs_val_accuracy.png', title: '2. Training Accuracy vs Validation Accuracy', desc: 'Akurasi train & validasi serta generalization gap pada 5 fold.' },
-      { file: '03_val_loss_per_epoch.png', title: '3. Validation Loss per Epoch & Early Stopping', desc: 'Penanda min val loss, best val F1 (★), dan titik early stopping per fold.' },
-      { file: '06_learning_rate_per_epoch.png', title: '6. Learning Rate per Epoch (Skala Log) & Respons Val Loss', desc: 'Jadwal penurunan LR (ReduceLROnPlateau) dan respons val loss pada Fold 0 & 2.' },
-      { file: '07_perbandingan_5_fold.png', title: '7. Konsistensi 5-Fold CV & Panjang Video', desc: 'Accuracy, Macro-Precision, Macro-Recall, Macro-F1, Val Loss terbaik, dan subset N<30 vs N≥30.' },
-      { file: '05_precision_recall_f1_per_class.png', title: '5. Precision, Recall, & F1-Score per 29 Kelas', desc: 'Skor Precision, Recall, dan F1-Score per kelas diurutkan dari F1 terendah ke tertinggi.' },
-      { file: '04_confusion_matrix.png', title: '4. Confusion Matrix 29×29 Ternormalisasi (%)', desc: 'Matriks konfusi ternormalisasi per baris (%) untuk seluruh 29 kata SIBI.' },
-    ];
+    // Render 7 Grafik Evaluasi (Terpisah untuk seluruh 4 kategori SIBI)
+    function chartSpecsForTask(taskKey) {
+      const configs = {
+        kata: {
+          nCls: 29, itemLbl: 'kata SIBI', basePath: '/static/charts',
+          labelA: 'Model A — Kata D01 Duplicate (97.23%)',
+          labelB: 'Model B — Kata A00 Zero-Pad (96.78%)',
+          heading: '7 Grafik Evaluasi Terpisah — Kata (29 Kelas): D01 Duplicate & A00 Zero-Pad',
+          extraChart: null,
+        },
+        affix: {
+          nCls: 18, itemLbl: 'imbuhan SIBI', basePath: '/static/charts_affix',
+          labelA: 'Model A — Affix D01 Duplicate (86.42%)',
+          labelB: 'Model B — Affix A00 Zero-Pad (85.78%)',
+          heading: '7 Grafik Evaluasi Terpisah + 5-Seed — Affix (18 Imbuhan): D01 Duplicate & A00 Zero-Pad',
+          extraChart: {
+            url: '/static/charts_affix/08_perbandingan_5_seed_affix.png',
+            title: '8. Validasi Stabilitas 5-Seed Affix & Perbandingan Benchmark Ho & Santoso (2025/2026)',
+            desc: 'Perbandingan Pooled Accuracy lintas 5 seed (7, 42, 123, 999, 2024) dan subset N<30 vs N≥30.',
+          },
+        },
+        alphabet: {
+          nCls: 26, itemLbl: 'huruf alfabet SIBI', basePath: '/static/charts_alphabet',
+          labelA: 'Model A — Alphabet D01 Duplicate (93.03%)',
+          labelB: 'Model B — Alphabet A00 Zero-Pad (92.07%)',
+          heading: '7 Grafik Evaluasi Terpisah + 5-Seed — Alphabet (26 Huruf): D01 Duplicate & A00 Zero-Pad',
+          extraChart: {
+            url: '/static/charts_alphabet/08_perbandingan_5_seed_alphabet.png',
+            title: '8. Validasi Stabilitas 5-Seed Alphabet & Perbandingan Benchmark Ho & Santoso (2025)',
+            desc: 'Perbandingan Pooled Accuracy lintas 5 seed (7, 42, 123, 999, 2024) dan subset N<30 vs N≥30.',
+          },
+        },
+        number: {
+          nCls: 41, itemLbl: 'angka / bilangan SIBI', basePath: '/static/charts_number',
+          labelA: 'Model A — Number D01 Duplicate (93.38%)',
+          labelB: 'Model B — Number A00 Zero-Pad (93.52%)',
+          heading: '7 Grafik Evaluasi Terpisah + 5-Seed — Number (41 Angka): D01 Duplicate & A00 Zero-Pad',
+          extraChart: {
+            url: '/static/charts_number/08_perbandingan_5_seed_number.png',
+            title: '8. Validasi Stabilitas 5-Seed Number & Perbandingan Benchmark Ho & Santoso (2025)',
+            desc: 'Perbandingan Pooled Accuracy lintas 5 seed (7, 42, 123, 999, 2024) dan subset N<30 vs N≥30.',
+          },
+        },
+      };
+      const c = configs[taskKey] || configs.kata;
+      return {
+        ...c,
+        charts: [
+          { file: '01_train_vs_val_loss.png', title: '1. Training Loss vs Validation Loss', desc: 'Kurva Cross-Entropy murni per fold & rata-rata 5 fold (±SD).' },
+          { file: '02_train_vs_val_accuracy.png', title: '2. Training Accuracy vs Validation Accuracy', desc: 'Akurasi train & validasi serta generalization gap pada 5 fold.' },
+          { file: '03_val_loss_per_epoch.png', title: '3. Validation Loss per Epoch & Early Stopping', desc: 'Penanda min val loss, best val F1 (★), dan titik early stopping per fold.' },
+          { file: '06_learning_rate_per_epoch.png', title: '6. Learning Rate per Epoch (Skala Log) & Respons Val Loss', desc: 'Jadwal penurunan LR (ReduceLROnPlateau) dan respons val loss.' },
+          { file: '07_perbandingan_5_fold.png', title: '7. Konsistensi 5-Fold CV & Panjang Video', desc: 'Accuracy, Macro-Precision, Macro-Recall, Macro-F1, Val Loss terbaik, dan subset N<30 vs N≥30.' },
+          { file: '05_precision_recall_f1_per_class.png', title: `5. Precision, Recall, & F1-Score per ${c.nCls} Kelas`, desc: `Skor Precision, Recall, dan F1-Score per kelas diurutkan dari F1 terendah ke tertinggi.` },
+          { file: '04_confusion_matrix.png', title: `4. Confusion Matrix ${c.nCls}×${c.nCls} Ternormalisasi (%)`, desc: `Matriks konfusi ternormalisasi per baris (%) untuk seluruh ${c.nCls} ${c.itemLbl}.` },
+        ],
+      };
+    }
 
     let chartViewMode = 'side_by_side';
 
     function renderChartsTab() {
       const grid = $('charts-grid');
       if (!grid) return;
+      const spec = chartSpecsForTask(currentTask);
+      const titleEl = $('charts-title');
+      if (titleEl) titleEl.textContent = spec.heading;
+
+      let html = '';
+      if (spec.extraChart) {
+        html += `
+          <div class="chart-card wide">
+            <div class="card-title" style="margin-bottom:0;">
+              <span>${spec.extraChart.title}</span>
+              <a class="btn btn-sm" href="${spec.extraChart.url}" target="_blank" style="text-decoration:none;">Buka Tab Baru</a>
+            </div>
+            <div class="chart-caption">${spec.extraChart.desc}</div>
+            <img src="${spec.extraChart.url}" alt="${spec.extraChart.title}" loading="lazy" onclick="openLightbox(this.src)" />
+          </div>
+        `;
+      }
 
       if (chartViewMode === 'side_by_side') {
-        grid.innerHTML = EVAL_CHARTS.map((c) => `
+        html += spec.charts.map((c) => `
           <div class="chart-card wide">
             <div class="card-title" style="margin-bottom:0;">
               <span>${c.title}</span>
@@ -1509,36 +1743,37 @@
             <div class="models-compare" style="gap:14px;">
               <div style="display:flex;flex-direction:column;gap:6px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong style="font-size:0.84rem;color:var(--accent-a);">Model A — D01 Duplicate (97.23%)</strong>
-                  <a class="btn btn-sm" href="/static/charts/d01_duplicate/${c.file}" target="_blank" style="text-decoration:none;">Buka</a>
+                  <strong style="font-size:0.84rem;color:var(--accent-a);">${spec.labelA}</strong>
+                  <a class="btn btn-sm" href="${spec.basePath}/d01_duplicate/${c.file}" target="_blank" style="text-decoration:none;">Buka</a>
                 </div>
-                <img src="/static/charts/d01_duplicate/${c.file}" alt="${c.title} - D01 Duplicate" loading="lazy" onclick="openLightbox(this.src)" />
+                <img src="${spec.basePath}/d01_duplicate/${c.file}" alt="${c.title} - D01 Duplicate" loading="lazy" onclick="openLightbox(this.src)" />
               </div>
               <div style="display:flex;flex-direction:column;gap:6px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <strong style="font-size:0.84rem;color:var(--accent-b);">Model B — A00 Zero-Pad (96.78%)</strong>
-                  <a class="btn btn-sm" href="/static/charts/a00_zeropad/${c.file}" target="_blank" style="text-decoration:none;">Buka</a>
+                  <strong style="font-size:0.84rem;color:var(--accent-b);">${spec.labelB}</strong>
+                  <a class="btn btn-sm" href="${spec.basePath}/a00_zeropad/${c.file}" target="_blank" style="text-decoration:none;">Buka</a>
                 </div>
-                <img src="/static/charts/a00_zeropad/${c.file}" alt="${c.title} - A00 Zero-Pad" loading="lazy" onclick="openLightbox(this.src)" />
+                <img src="${spec.basePath}/a00_zeropad/${c.file}" alt="${c.title} - A00 Zero-Pad" loading="lazy" onclick="openLightbox(this.src)" />
               </div>
             </div>
           </div>
         `).join('');
       } else {
         const isA = chartViewMode === 'd01_duplicate';
-        const label = isA ? 'Model A — D01 Duplicate (97.23%)' : 'Model B — A00 Zero-Pad (96.78%)';
+        const label = isA ? spec.labelA : spec.labelB;
         const col = isA ? 'var(--accent-a)' : 'var(--accent-b)';
-        grid.innerHTML = EVAL_CHARTS.map((c) => `
+        html += spec.charts.map((c) => `
           <div class="chart-card wide">
             <div class="card-title" style="margin-bottom:0;">
               <span>${c.title} · <span style="color:${col};">${label}</span></span>
-              <a class="btn btn-sm" href="/static/charts/${chartViewMode}/${c.file}" target="_blank" style="text-decoration:none;">Buka Tab Baru</a>
+              <a class="btn btn-sm" href="${spec.basePath}/${chartViewMode}/${c.file}" target="_blank" style="text-decoration:none;">Buka Tab Baru</a>
             </div>
             <div class="chart-caption">${c.desc}</div>
-            <img src="/static/charts/${chartViewMode}/${c.file}" alt="${c.title}" loading="lazy" onclick="openLightbox(this.src)" />
+            <img src="${spec.basePath}/${chartViewMode}/${c.file}" alt="${c.title}" loading="lazy" onclick="openLightbox(this.src)" />
           </div>
         `).join('');
       }
+      grid.innerHTML = html;
     }
 
     document.querySelectorAll('[data-chart-view]').forEach((btn) => {

@@ -52,6 +52,40 @@ DEFAULT_BUNDLES = [
     ARTIFACTS_DIR / "d01_aug_reg_bundle.pt",
 ]
 
+TASK_SPECS: dict[str, dict[str, Any]] = {
+    "kata": {
+        "label": "Kata SIBI",
+        "default_model": "d01_dup",
+        "bundles": DEFAULT_BUNDLES,
+    },
+    "affix": {
+        "label": "Imbuhan / Affix SIBI",
+        "default_model": "affix_d01_dup",
+        "bundles": [
+            ARTIFACTS_DIR / "affix_d01_dup_bundle.pt",
+            ARTIFACTS_DIR / "affix_a00_pad_bundle.pt",
+            ARTIFACTS_DIR / "affix_af03_conv_bundle.pt",
+            ARTIFACTS_DIR / "affix_af05_reg_bundle.pt",
+        ],
+    },
+    "alphabet": {
+        "label": "Alfabet SIBI",
+        "default_model": "alphabet_d01_dup",
+        "bundles": [
+            ARTIFACTS_DIR / "alphabet_d01_dup_bundle.pt",
+            ARTIFACTS_DIR / "alphabet_a00_pad_bundle.pt",
+        ],
+    },
+    "number": {
+        "label": "Angka / Number SIBI",
+        "default_model": "number_d01_dup",
+        "bundles": [
+            ARTIFACTS_DIR / "number_d01_dup_bundle.pt",
+            ARTIFACTS_DIR / "number_a00_pad_bundle.pt",
+        ],
+    },
+}
+
 
 def _pad_to_square(frame: np.ndarray) -> np.ndarray:
     """Samakan rasio aspek menjadi 1:1 persegi (seperti dataset 800x800..1000x1000) tanpa distorsi Y/X."""
@@ -339,7 +373,7 @@ class LoadedEnsemble:
 
 
 class DualModelEngine:
-    """Memuat kedua model terbaik sekaligus dan menjalankan inferensi berdampingan."""
+    """Memuat seluruh model ensemble untuk Kata (29 kelas) & Imbuhan/Affix (18 kelas)."""
 
     def __init__(self, bundle_paths: list[Path] | None = None, device_str: str = "auto"):
         if device_str == "auto":
@@ -347,31 +381,71 @@ class DualModelEngine:
         else:
             self.device = torch.device(device_str)
 
-        paths = bundle_paths or DEFAULT_BUNDLES
-        self.models: dict[str, LoadedEnsemble] = {}
-        for p in paths:
-            if not p.exists():
-                raise FileNotFoundError(
-                    f"Bundle tidak ditemukan: {p}. Jalankan scripts/export_inference_bundle.py terlebih dahulu."
-                )
-            ens = LoadedEnsemble(p, self.device)
-            self.models[ens.model_key] = ens
+        self.tasks: dict[str, dict[str, LoadedEnsemble]] = {}
+        self.task_label_names: dict[str, list[str]] = {}
+        self.task_default_model: dict[str, str] = {}
 
-        first = next(iter(self.models.values()))
-        self.label_names = first.label_names
-        self.lips_indices = first.lips_indices
+        if bundle_paths is not None:
+            loaded: dict[str, LoadedEnsemble] = {}
+            for p in bundle_paths:
+                if not p.exists():
+                    raise FileNotFoundError(
+                        f"Bundle tidak ditemukan: {p}. Jalankan scripts/export_inference_bundle.py terlebih dahulu."
+                    )
+                ens = LoadedEnsemble(p, self.device)
+                loaded[ens.model_key] = ens
+            self.tasks["kata"] = loaded
+            first = next(iter(loaded.values()))
+            self.task_label_names["kata"] = first.label_names
+            self.task_default_model["kata"] = first.model_key
+        else:
+            for tkey, tspec in TASK_SPECS.items():
+                loaded = {}
+                for p in tspec["bundles"]:
+                    if p.exists():
+                        ens = LoadedEnsemble(p, self.device)
+                        loaded[ens.model_key] = ens
+                    elif tkey == "kata":
+                        raise FileNotFoundError(
+                            f"Bundle wajib tidak ditemukan: {p}. Jalankan scripts/export_inference_bundle.py terlebih dahulu."
+                        )
+                if loaded:
+                    self.tasks[tkey] = loaded
+                    first = next(iter(loaded.values()))
+                    self.task_label_names[tkey] = first.label_names
+                    def_m = tspec["default_model"]
+                    self.task_default_model[tkey] = def_m if def_m in loaded else first.model_key
 
-        # Warmup CUDA agar inferensi pertama tidak lambat
+        self.models = self.tasks["kata"]
+        first_any = next(iter(self.models.values()))
+        self.label_names = first_any.label_names
+        self.lips_indices = first_any.lips_indices
+
+        # Warmup CUDA/CPU agar inferensi pertama tidak lambat
         dummy_x = np.zeros((1, T, N_FEAT), dtype=np.float32)
         dummy_d = np.ones((1, T, 4), dtype=np.uint8)
         dummy_f = np.ones((1, T), dtype=np.uint8)
-        for ens in self.models.values():
-            ens.predict_from_norm(dummy_x, dummy_d, dummy_f)
+        for tmodels in self.tasks.values():
+            for ens in tmodels.values():
+                ens.predict_from_norm(dummy_x, dummy_d, dummy_f)
 
     def metadata(self) -> dict[str, Any]:
+        tasks_meta = {}
+        for tkey, tmodels in self.tasks.items():
+            tasks_meta[tkey] = {
+                "task": tkey,
+                "label": TASK_SPECS.get(tkey, {}).get("label", tkey),
+                "default_model": self.task_default_model[tkey],
+                "label_names": self.task_label_names[tkey],
+                "n_classes": len(self.task_label_names[tkey]),
+                "models": [m.info() for m in tmodels.values()],
+            }
         return {
             "device": str(self.device),
             "cuda_available": torch.cuda.is_available(),
+            "default_task": "kata",
+            "available_tasks": list(self.tasks.keys()),
+            "tasks": tasks_meta,
             "label_names": self.label_names,
             "n_classes": len(self.label_names),
             "models": [m.info() for m in self.models.values()],
@@ -428,12 +502,15 @@ class DualModelEngine:
         raw_vecs: list[np.ndarray],
         comp_masks: list[np.ndarray],
         top_k: int = 3,
+        task: str = "kata",
     ) -> dict[str, Any]:
+        if task not in self.tasks:
+            raise ValueError(f"Mode tugas tidak tersedia: {task}. Tersedia: {list(self.tasks.keys())}")
         t0 = time.perf_counter()
         X_norm, det_mask, fm, quality = self.preprocess_sequence(raw_vecs, comp_masks)
 
         results: dict[str, Any] = {}
-        for key, ens in self.models.items():
+        for key, ens in self.tasks[task].items():
             results[key] = ens.predict_from_norm(X_norm, det_mask, fm, top_k=top_k)
 
         keys = list(results.keys())
@@ -452,6 +529,7 @@ class DualModelEngine:
             majority_count = best_c
 
         return {
+            "task": task,
             "models": results,
             "n_models": n_models,
             "agreement": agreement,
@@ -462,8 +540,10 @@ class DualModelEngine:
             "total_inference_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
-    def predict_video_file(self, video_path: Path, mirror: bool = False) -> dict[str, Any]:
-        """Ekstraksi MediaPipe Holistic secara berurutan pada file video, lalu prediksi kedua model."""
+    def predict_video_file(self, video_path: Path, mirror: bool = False, task: str = "kata") -> dict[str, Any]:
+        """Ekstraksi MediaPipe Holistic secara berurutan pada file video, lalu prediksi semua model pada task aktif."""
+        if task not in self.tasks:
+            raise ValueError(f"Mode tugas tidak tersedia: {task}. Tersedia: {list(self.tasks.keys())}")
         import mediapipe as mp
 
         t0 = time.perf_counter()
@@ -504,7 +584,7 @@ class DualModelEngine:
                 comp_masks.append(comp)
 
         t_mp = (time.perf_counter() - t0) * 1000.0
-        out = self.predict_both(raw_vecs, comp_masks, top_k=3)
+        out = self.predict_both(raw_vecs, comp_masks, top_k=3, task=task)
         out["mediapipe_ms"] = round(t_mp, 1)
         out["total_ms"] = round(t_mp + out["total_inference_ms"], 1)
         return out
@@ -526,10 +606,11 @@ class RealtimeSession:
         )
 
         # Konfigurasi yang bisa diubah dinamis dari UI
+        self.task: str = "kata"  # 'kata' (29 kelas) atau 'affix' (18 kelas)
         self.mode: str = "auto_segment"  # 'auto_segment' atau 'sliding_window'
         self.conf_threshold: float = 0.65
         self.mirror: bool = False
-        self.commit_source: str = "d01_dup"  # 'd01_dup', 'a00_pad', atau 'agree'
+        self.commit_source: str = self.engine.task_default_model.get("kata", "d01_dup")
 
         # Parameter Auto-Segmentation (dikalibrasi ke distribusi gerak 29 kata, termasuk kata halus spt pak/ibu/saya/pulpen)
         self.min_segment_frames = 8
@@ -567,6 +648,13 @@ class RealtimeSession:
         self.last_prediction: dict[str, Any] | None = None
 
     def update_config(self, cfg: dict[str, Any]) -> None:
+        if "task" in cfg and cfg["task"] in self.engine.tasks:
+            if cfg["task"] != self.task:
+                self.task = cfg["task"]
+                self.reset_buffers()
+                valid_after = set(self.engine.tasks[self.task].keys()) | {"agree", "majority"}
+                if self.commit_source not in valid_after:
+                    self.commit_source = self.engine.task_default_model[self.task]
         if "mode" in cfg and cfg["mode"] in ("auto_segment", "sliding_window"):
             if cfg["mode"] != self.mode:
                 self.mode = cfg["mode"]
@@ -575,7 +663,7 @@ class RealtimeSession:
             self.conf_threshold = float(np.clip(float(cfg["conf_threshold"]), 0.2, 0.98))
         if "mirror" in cfg:
             self.mirror = bool(cfg["mirror"])
-        valid_sources = set(self.engine.models.keys()) | {"agree", "majority"}
+        valid_sources = set(self.engine.tasks[self.task].keys()) | {"agree", "majority"}
         if "commit_source" in cfg and cfg["commit_source"] in valid_sources:
             self.commit_source = cfg["commit_source"]
 
@@ -701,7 +789,7 @@ class RealtimeSession:
             buffer_len = len(self.manual_vecs)
             buffer_target = self.manual_target_frames
             if buffer_len >= self.manual_target_frames:
-                prediction = self.engine.predict_both(self.manual_vecs, self.manual_comps, top_k=3)
+                prediction = self.engine.predict_both(self.manual_vecs, self.manual_comps, top_k=3, task=self.task)
                 self.last_prediction = prediction
                 committed_word, committed_conf = self._pick_committed_word(prediction)
                 self.manual_active = False
@@ -745,7 +833,7 @@ class RealtimeSession:
                     seg_v = self.segment_vecs[:end_idx]
                     seg_c = self.segment_comps[:end_idx]
                     if len(seg_v) >= self.min_segment_frames:
-                        prediction = self.engine.predict_both(seg_v, seg_c, top_k=3)
+                        prediction = self.engine.predict_both(seg_v, seg_c, top_k=3, task=self.task)
                         self.last_prediction = prediction
                         committed_word, committed_conf = self._pick_committed_word(prediction)
                     self.segment_vecs.clear()
@@ -777,7 +865,7 @@ class RealtimeSession:
                 else:
                     self.state = "detecting"
                     if self.frame_counter % self.stride == 0:
-                        prediction = self.engine.predict_both(list(self.win_vecs), list(self.win_comps), top_k=3)
+                        prediction = self.engine.predict_both(list(self.win_vecs), list(self.win_comps), top_k=3, task=self.task)
                         self.last_prediction = prediction
                         cand_word, cand_conf = self._pick_committed_word(prediction)
                         if cand_word is not None:
@@ -800,6 +888,7 @@ class RealtimeSession:
         frame_ms = (time.perf_counter() - t0) * 1000.0
         return {
             "type": "frame_result",
+            "task": self.task,
             "mode": self.mode,
             "state": self.state,
             "motion": round(motion, 4),

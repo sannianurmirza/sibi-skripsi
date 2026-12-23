@@ -10,14 +10,21 @@ __pycache__/
 data/
 features/
 features_affix/
+features_alphabet/
+features_number/
 output_frame_norm/
 output_affix/
+output_alphabet/
+output_number/
 results/
 results_affix/
+results_alphabet/
+results_number/
 
-# Dokumen skripsi / file sementara
+# Dokumen skripsi / file sementara / arsip dataset
 *.pdf
 *.docx
+*.zip
 .DS_Store
 Thumbs.db
 *.log
