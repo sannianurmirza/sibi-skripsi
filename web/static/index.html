@@ -1712,9 +1712,9 @@
         },
         affix: {
           nCls: 18, itemLbl: 'imbuhan SIBI', basePath: '/static/charts_affix',
-          labelA: 'Model A — Affix D01 Duplicate (86.42%)',
-          labelB: 'Model B — Affix A00 Zero-Pad (85.78%)',
-          heading: '7 Grafik Evaluasi Terpisah + 5-Seed — Affix (18 Imbuhan): D01 Duplicate & A00 Zero-Pad',
+          labelA: 'Model A — Affix D01 Duplicate (86.26%)',
+          labelB: 'Model B — Affix A00 Zero-Pad (85.68%)',
+          heading: '7 Grafik Evaluasi Terpisah + 5-Seed — Affix (18 Imbuhan, 3.946 Video Trimmed): D01 Duplicate & A00 Zero-Pad',
           extraChart: {
             url: '/static/charts_affix/08_perbandingan_5_seed_affix.png',
             title: '8. Validasi Stabilitas 5-Seed Affix & Perbandingan Benchmark Ho & Santoso (2025/2026)',
@@ -1723,9 +1723,9 @@
         },
         alphabet: {
           nCls: 26, itemLbl: 'huruf alfabet SIBI', basePath: '/static/charts_alphabet',
-          labelA: 'Model A — Alphabet D01 Duplicate (93.03%)',
-          labelB: 'Model B — Alphabet A00 Zero-Pad (92.07%)',
-          heading: '7 Grafik Evaluasi Terpisah + 5-Seed — Alphabet (26 Huruf): D01 Duplicate & A00 Zero-Pad',
+          labelA: 'Model A — Alphabet D01 Duplicate (93.62%)',
+          labelB: 'Model B — Alphabet A00 Zero-Pad (93.51%)',
+          heading: '7 Grafik Evaluasi Terpisah + 5-Seed — Alphabet (26 Huruf, 5.624 Video Trimmed): D01 Duplicate & A00 Zero-Pad',
           extraChart: {
             url: '/static/charts_alphabet/08_perbandingan_5_seed_alphabet.png',
             title: '8. Validasi Stabilitas 5-Seed Alphabet & Perbandingan Benchmark Ho & Santoso (2025)',
@@ -1760,15 +1760,93 @@
     }
 
     let chartViewMode = 'side_by_side';
+    const statsCache = {};
 
-    function renderChartsTab() {
+    function fmtP(p) {
+      if (p == null || Number.isNaN(p)) return '—';
+      if (p < 0.0001) return p.toExponential(2);
+      return p.toFixed(4);
+    }
+
+    function buildStatsCardHtml(st) {
+      const g5 = st.global_5seed;
+      const d = g5.dup, p = g5.pad, pr5 = g5.paired_5seed, pr25 = g5.paired_25fold;
+      const ens = st.ensemble_5seed, fv = st.fold_variance, sa = st.signer_analysis;
+      const la = st.length_analysis, cal = st.calibration.dup, lg = st.lips_gate_best;
+      const spShort = (sa.correlations || []).find((c) => c.hubungan === 'Dup acc_semua vs %pendek');
+      const topPairs = (st.confusion.top10_pairs || []).slice(0, 5)
+        .map((x) => `<b>${x.pair}</b> (${x.pct_all_err_dup}%)`).join(' · ');
+      const ho26Row = d.vs_ho2026
+        ? `<div style="font-size:0.8rem;color:var(--muted);">vs Ho &amp; Santoso (2026, 81.17%): <b style="color:var(--green);">${d.vs_ho2026.delta >= 0 ? '+' : ''}${d.vs_ho2026.delta.toFixed(2)} pp</b> (t=${d.vs_ho2026.t.toFixed(2)}, p=${fmtP(d.vs_ho2026.p)})</div>`
+        : '';
+      return `
+        <div class="chart-card wide" style="gap:12px;">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>Ringkasan Uji Statistik 5-Seed — ${st.category.toUpperCase()} (${st.n_classes} Kelas · ${st.n_videos.toLocaleString('id-ID')} Video · 22 Signer)</span>
+            <span class="badge ok">25 Fold-Run · 5 Seed</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">GLOBAL 5-SEED (MEAN ± SD)</div>
+              <div style="font-size:0.9rem;margin-top:4px;"><span style="color:var(--accent-a);font-weight:700;">Dup:</span> <b>${d.acc_mean.toFixed(2)}% ± ${d.acc_sd.toFixed(2)}</b> <span style="font-size:0.76rem;color:var(--muted);">(F1 ${d.f1_mean.toFixed(2)}%)</span></div>
+              <div style="font-size:0.9rem;"><span style="color:var(--accent-b);font-weight:700;">Pad:</span> <b>${p.acc_mean.toFixed(2)}% ± ${p.acc_sd.toFixed(2)}</b> <span style="font-size:0.76rem;color:var(--muted);">(F1 ${p.f1_mean.toFixed(2)}%)</span></div>
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Paired 5-seed: Δ=${pr5.delta_acc >= 0 ? '+' : ''}${pr5.delta_acc.toFixed(2)} pp (t-p=${fmtP(pr5.ttest_acc_p)}, W-p=${fmtP(pr5.wilcoxon_acc_p)})</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Paired 25-fold: Δ=${pr25.delta_acc_mean >= 0 ? '+' : ''}${pr25.delta_acc_mean.toFixed(2)} pp (t-p=${fmtP(pr25.ttest_p)})</div>
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">ENSEMBLE 5-SEED &amp; BENCHMARK</div>
+              <div style="font-size:0.9rem;margin-top:4px;">Dup MV: <b style="color:var(--green);">${ens.dup_mv_acc.toFixed(2)}%</b> · Pad MV: <b>${ens.pad_mv_acc.toFixed(2)}%</b></div>
+              <div style="font-size:0.82rem;color:var(--muted);">10-run Gabungan: <b style="color:var(--text);">${ens.combined_10run_acc.toFixed(2)}%</b> · McNemar p=${fmtP(ens.mcnemar_mv_p)}</div>
+              <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">vs Ho 2025 (${st.benchmark_ho_2025.toFixed(2)}%): <b>${d.vs_ho2025.delta >= 0 ? '+' : ''}${d.vs_ho2025.delta.toFixed(2)} pp</b> (p=${fmtP(d.vs_ho2025.p)})</div>
+              ${ho26Row}
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">VARIASI FOLD, SIGNER &amp; DURASI</div>
+              <div style="font-size:0.82rem;margin-top:4px;">Kruskal-Wallis Fold: Dup H=${fv.dup_kruskal_H.toFixed(2)} (<b>p=${fmtP(fv.dup_kruskal_p)}</b>)</div>
+              <div style="font-size:0.82rem;">22 Signer Dup: <b>${sa.dup_min.toFixed(1)}%–${sa.dup_max.toFixed(1)}%</b> (IQR ${sa.dup_iqr.toFixed(2)} pp)</div>
+              <div style="font-size:0.8rem;color:var(--muted);">Spearman (%pendek): ρ=${spShort ? spShort.rho.toFixed(3) : '—'} (p=${spShort ? fmtP(spShort.p) : '—'})</div>
+              <div style="font-size:0.8rem;color:var(--muted);">Chi² N&lt;30 vs N≥30: Dup p=${fmtP(la.dup_short_vs_long_p)} · Pad p=${fmtP(la.pad_short_vs_long_p)}</div>
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">KALIBRASI, LIPS GATE &amp; KONFUSI</div>
+              <div style="font-size:0.82rem;margin-top:4px;">ECE (10-bin): <b>${cal.ece_10bin.toFixed(4)}</b> · Conf≥0.90: <b>${cal.high_conf_gt90_acc.toFixed(2)}%</b> (cov ${cal.high_conf_gt90_cov.toFixed(1)}%)</div>
+              <div style="font-size:0.82rem;">Lips Gate (${lg ? lg.run.split('_').pop() : '—'}): <b>${lg ? lg.overall_mean.toFixed(4) : '—'}</b> ± ${lg ? lg.overall_sd.toFixed(4) : '—'}</div>
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Top-5 Error (${st.confusion.top5_cum_pct_dup.toFixed(1)}%): ${topPairs}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function loadTaskStats(taskKey) {
+      if (taskKey in statsCache) return statsCache[taskKey];
+      try {
+        const res = await fetch(`/static/stats/laporan_statistik_${taskKey}.json`, { cache: 'no-store' });
+        if (!res.ok) { statsCache[taskKey] = null; return null; }
+        const data = await res.json();
+        statsCache[taskKey] = data;
+        return data;
+      } catch {
+        statsCache[taskKey] = null;
+        return null;
+      }
+    }
+
+    async function renderChartsTab() {
       const grid = $('charts-grid');
       if (!grid) return;
-      const spec = chartSpecsForTask(currentTask);
+      const taskNow = currentTask;
+      const spec = chartSpecsForTask(taskNow);
       const titleEl = $('charts-title');
       if (titleEl) titleEl.textContent = spec.heading;
 
+      const statsData = await loadTaskStats(taskNow);
+      if (currentTask !== taskNow) return;
+
       let html = '';
+      if (statsData) {
+        html += buildStatsCardHtml(statsData);
+      }
       if (spec.extraChart) {
         html += `
           <div class="chart-card wide">

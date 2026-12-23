@@ -77,15 +77,15 @@ DEFAULT_MODELS = [
         "short_desc": "Augmentasi ringan + dropout 0.35 + wd 3e-4 (bs=64) — test tertinggi tuning",
         "short_mode": "duplicate",
     },
-    # --- IMBUHAN / AFFIX SIBI (18 Kelas) ---
+    # --- IMBUHAN / AFFIX SIBI (18 Kelas, 3.946 video penuh + trim awalan/akhiran) ---
     {
         "key": "affix_d01_dup",
         "task": "affix",
         "results_root": "results_affix",
-        "run_path": "D01_affix_m11_dup_s2024",
-        "run_name": "D01_affix_m11_dup_s2024",
-        "display_name": "Affix M11 + Duplicate (D01_s2024)",
-        "short_desc": "Model Affix terbaik (sama dgn D01 Kata) — Duplicate N<30, Pooled Acc 86.42%",
+        "run_path": "D01_affix_m11_dup_s999",
+        "run_name": "D01_affix_m11_dup_s999",
+        "display_name": "Affix M11 + Duplicate (D01_s999)",
+        "short_desc": "Model Affix terbaik (3.946 video trimmed, sama dgn D01 Kata) — Pooled Acc 86.26%",
         "short_mode": "duplicate",
     },
     {
@@ -95,7 +95,7 @@ DEFAULT_MODELS = [
         "run_path": "A00_affix_m11_pad_s7",
         "run_name": "A00_affix_m11_pad_s7",
         "display_name": "Affix M11 + Zero-Pad (A00_s7)",
-        "short_desc": "Pembanding Zero-Pad terbaik (sama dgn A00 Kata) — Pooled Acc 85.78%",
+        "short_desc": "Pembanding Zero-Pad terbaik Affix (3.946 video trimmed) — Pooled Acc 85.68%",
         "short_mode": "pad",
     },
     {
@@ -118,25 +118,25 @@ DEFAULT_MODELS = [
         "short_desc": "Regularisasi dropout 0.40 + wd 5e-4 + bs=64 — Val F1 89.71%",
         "short_mode": "duplicate",
     },
-    # --- ALPHABET SIBI (26 Kelas: a-z) ---
+    # --- ALPHABET SIBI (26 Kelas: a-z, 5.624 video penuh + trim awalan/akhiran) ---
     {
         "key": "alphabet_d01_dup",
         "task": "alphabet",
         "results_root": "results_alphabet",
-        "run_path": "D01_alphabet_m11_dup_s999",
-        "run_name": "D01_alphabet_m11_dup_s999",
-        "display_name": "Alphabet M11 + Duplicate (D01_s999)",
-        "short_desc": "Model Alphabet terbaik (sama dgn D01 Kata) — Duplicate N<30, Pooled Acc 93.03%",
+        "run_path": "D01_alphabet_m11_dup_s2024",
+        "run_name": "D01_alphabet_m11_dup_s2024",
+        "display_name": "Alphabet M11 + Duplicate (D01_s2024)",
+        "short_desc": "Model Alphabet terbaik (5.624 video trimmed, sama dgn D01 Kata) — Pooled Acc 93.62%",
         "short_mode": "duplicate",
     },
     {
         "key": "alphabet_a00_pad",
         "task": "alphabet",
         "results_root": "results_alphabet",
-        "run_path": "A00_alphabet_m11_pad_s2024",
-        "run_name": "A00_alphabet_m11_pad_s2024",
-        "display_name": "Alphabet M11 + Zero-Pad (A00_s2024)",
-        "short_desc": "Pembanding Zero-Pad terbaik Alphabet — Pooled Acc 92.07%",
+        "run_path": "A00_alphabet_m11_pad_s123",
+        "run_name": "A00_alphabet_m11_pad_s123",
+        "display_name": "Alphabet M11 + Zero-Pad (A00_s123)",
+        "short_desc": "Pembanding Zero-Pad terbaik Alphabet (5.624 video trimmed) — Pooled Acc 93.51%",
         "short_mode": "pad",
     },
     # --- NUMBER SIBI (41 Kelas: 1-90 & satuan-triliun) ---
