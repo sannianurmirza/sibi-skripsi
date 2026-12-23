@@ -139,6 +139,26 @@ DEFAULT_MODELS = [
         "short_desc": "Pembanding Zero-Pad terbaik Alphabet (5.624 video trimmed) — Pooled Acc 93.51%",
         "short_mode": "pad",
     },
+    {
+        "key": "alphabet_d01_ang",
+        "task": "alphabet",
+        "results_root": "results_alphabet",
+        "run_path": "D01_alphabet_ang_s2024",
+        "run_name": "D01_alphabet_ang_s2024",
+        "display_name": "Alphabet M11 + Dup + HandAngles 3D",
+        "short_desc": "Solusi 1 (+68 fitur sudut sendi & jarak 3D invarian rotasi) — Pooled Acc 94.36%",
+        "short_mode": "duplicate",
+    },
+    {
+        "key": "alphabet_d01_ang_rot15",
+        "task": "alphabet",
+        "results_root": "results_alphabet",
+        "run_path": "D01_alphabet_ang_rot15_s2024",
+        "run_name": "D01_alphabet_ang_rot15_s2024",
+        "display_name": "Alphabet M11 + Dup + Angles + Rot15",
+        "short_desc": "Gabungan Solusi 1+2 (Sudut 3D + Rotasi ±15°) — Pooled Acc 95.47%, q F1 95.52%, p↔q turun 29%",
+        "short_mode": "duplicate",
+    },
     # --- NUMBER SIBI (41 Kelas: 1-90 & satuan-triliun) ---
     {
         "key": "number_d01_dup",
@@ -197,6 +217,7 @@ def export_run(spec: dict, out_dir: Path, device: torch.device) -> Path:
         use_z=use_z,
         add_velocity=bool(cfg.get("add_velocity", False)),
         add_hand_local=bool(cfg.get("add_hand_local", False)),
+        add_hand_angles=bool(cfg.get("add_hand_angles", False)),
     )
     X_l, valid_l = extract_lips(
         d,
@@ -309,6 +330,7 @@ def export_run(spec: dict, out_dir: Path, device: torch.device) -> Path:
             "no_z": bool(cfg.get("no_z", False)),
             "add_velocity": bool(cfg.get("add_velocity", False)),
             "add_hand_local": bool(cfg.get("add_hand_local", False)),
+            "add_hand_angles": bool(cfg.get("add_hand_angles", False)),
         },
         "folds": folds_data,
     }

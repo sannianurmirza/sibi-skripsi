@@ -91,15 +91,77 @@ def compute_temporal_velocity(arr: np.ndarray, valid: np.ndarray) -> tuple[np.nd
     return vel, vel_valid
 
 
+JOINT_TRIPLETS = [
+    (0, 1, 2), (1, 2, 3), (2, 3, 4),        # ibu jari
+    (0, 5, 6), (5, 6, 7), (6, 7, 8),        # telunjuk
+    (0, 9, 10), (9, 10, 11), (10, 11, 12),  # jari tengah
+    (0, 13, 14), (13, 14, 15), (14, 15, 16),  # jari manis
+    (0, 17, 18), (17, 18, 19), (18, 19, 20),  # kelingking
+]
+INTER_FINGER_PAIRS = [
+    ((1, 4), (5, 8)),
+    ((5, 8), (9, 12)),
+    ((9, 12), (13, 16)),
+    ((13, 16), (17, 20)),
+]
+FINGERTIPS = [4, 8, 12, 16, 20]
+
+
+def compute_hand_angles_3d(h: np.ndarray) -> np.ndarray:
+    """Ekstrak 34 fitur geometris 3D invarian rotasi & sudut kamera untuk 1 tangan (N, T, 21, 3):
+      - 15 cosinus sudut fleksi sendi jari (MCP, PIP, DIP)
+      - 4 cosinus sudut antar-jari bersebelahan (termasuk telunjuk-tengah untuk p vs q)
+      - 10 jarak 3D antar-ujung jari ternormalisasi skala telapak 3D
+      - 5 jarak 3D ujung jari ke pergelangan ternormalisasi skala telapak 3D
+    """
+    eps = 1e-6
+    feats = []
+    for a, b, c in JOINT_TRIPLETS:
+        u = h[:, :, a, :] - h[:, :, b, :]
+        v = h[:, :, c, :] - h[:, :, b, :]
+        nu = np.linalg.norm(u, axis=-1).clip(min=eps)
+        nv = np.linalg.norm(v, axis=-1).clip(min=eps)
+        cos = np.clip((u * v).sum(axis=-1) / (nu * nv), -1.0, 1.0)
+        feats.append(cos)
+
+    for (a1, b1), (a2, b2) in INTER_FINGER_PAIRS:
+        u = h[:, :, b1, :] - h[:, :, a1, :]
+        v = h[:, :, b2, :] - h[:, :, a2, :]
+        nu = np.linalg.norm(u, axis=-1).clip(min=eps)
+        nv = np.linalg.norm(v, axis=-1).clip(min=eps)
+        cos = np.clip((u * v).sum(axis=-1) / (nu * nv), -1.0, 1.0)
+        feats.append(cos)
+
+    palm_3d = (
+        np.linalg.norm(h[:, :, 5, :] - h[:, :, 0, :], axis=-1)
+        + np.linalg.norm(h[:, :, 9, :] - h[:, :, 0, :], axis=-1)
+        + np.linalg.norm(h[:, :, 17, :] - h[:, :, 0, :], axis=-1)
+    ) / 3.0
+    scale3d = palm_3d.clip(min=0.05)
+
+    for i in range(len(FINGERTIPS)):
+        for j in range(i + 1, len(FINGERTIPS)):
+            dist = np.linalg.norm(h[:, :, FINGERTIPS[i], :] - h[:, :, FINGERTIPS[j], :], axis=-1) / scale3d
+            feats.append(dist)
+
+    for tip in FINGERTIPS:
+        dist = np.linalg.norm(h[:, :, tip, :] - h[:, :, 0, :], axis=-1) / scale3d
+        feats.append(dist)
+
+    return np.stack(feats, axis=-1).astype(np.float32)
+
+
 def extract_hands_pose(
     d: dict,
     use_z: bool = True,
     add_velocity: bool = False,
     add_hand_local: bool = False,
+    add_hand_angles: bool = False,
 ):
     """Ambil fitur tangan (42 titik) + pose tubuh atas (7 titik) beserta valid mask-nya.
     Jika add_hand_local=True, tambahkan bentuk tangan lokal (20 titik jari per tangan relatif
     pergelangan tangan, diskalakan rata-rata jarak MCP 5/9/17 agar invarian ukuran telapak).
+    Jika add_hand_angles=True, tambahkan 68 fitur sudut sendi & jarak 3D invarian rotasi kamera.
     """
     N = d["X_norm"].shape[0]
     P_all = d["X_norm"].reshape(N, T, N_POINTS, 3)
@@ -131,6 +193,16 @@ def extract_hands_pose(
             rel *= rel_v
             parts_x.append(rel)
             parts_v.append(rel_v)
+
+    if add_hand_angles:
+        for comp_idx, (s, e) in enumerate([(0, 21), (21, 42)]):
+            h = P_all[:, :, s:e, :]  # (N, 30, 21, 3)
+            hm = d["det_mask"][:, :, comp_idx].astype(bool) & fmb  # (N, 30)
+            ang = compute_hand_angles_3d(h)  # (N, 30, 34)
+            ang_v = np.repeat(hm[..., None], ang.shape[-1], axis=-1)
+            ang *= ang_v
+            parts_x.append(ang)
+            parts_v.append(ang_v)
 
     if add_velocity:
         vel, vel_valid = compute_temporal_velocity(X_hp, valid)
@@ -423,9 +495,9 @@ def prepare_fold(d, X_all, valid_all, f: int, seed: int, n_classes: int):
 
     tr_mask = np.zeros(len(y), dtype=bool)
     tr_mask[tr] = True
-    Xs, _, _ = standardize(X_all, valid_all, tr_mask)
+    Xs, mean, std = standardize(X_all, valid_all, tr_mask)
     miss = [c for c in range(n_classes) if (y[tr] == c).sum() == 0 or (y[va] == c).sum() == 0]
-    return tr, va, te, Xs, miss
+    return tr, va, te, Xs, miss, mean.astype(np.float32), std.astype(np.float32)
 
 
 def predict(model, X, L, Y, idx, bs: int = 256, return_gate: bool = False):
@@ -452,14 +524,48 @@ def predict(model, X, L, Y, idx, bs: int = 256, return_gate: bool = False):
     return loss_sum / len(idx), probs, alphas
 
 
+def _sample_rotation_matrices_3d(B: int, max_deg: float, device: torch.device) -> torch.Tensor:
+    """Bangun matriks rotasi 3D Euler acak (B, 3, 3): yaw ±max_deg, pitch/roll ±0.75*max_deg."""
+    rad = max_deg * (np.pi / 180.0)
+    yaw = torch.empty(B, device=device).uniform_(-rad, rad)
+    pitch = torch.empty(B, device=device).uniform_(-0.75 * rad, 0.75 * rad)
+    roll = torch.empty(B, device=device).uniform_(-0.75 * rad, 0.75 * rad)
+
+    cy, sy = torch.cos(yaw), torch.sin(yaw)
+    cp, sp = torch.cos(pitch), torch.sin(pitch)
+    cr, sr = torch.cos(roll), torch.sin(roll)
+
+    # R = Rz(roll) @ Ry(yaw) @ Rx(pitch)
+    r00 = cr * cy
+    r01 = cr * sy * sp - sr * cp
+    r02 = cr * sy * cp + sr * sp
+    r10 = sr * cy
+    r11 = sr * sy * sp + cr * cp
+    r12 = sr * sy * cp - cr * sp
+    r20 = -sy
+    r21 = cy * sp
+    r22 = cy * cp
+
+    row0 = torch.stack([r00, r01, r02], dim=-1)
+    row1 = torch.stack([r10, r11, r12], dim=-1)
+    row2 = torch.stack([r20, r21, r22], dim=-1)
+    return torch.stack([row0, row1, row2], dim=-2)  # (B, 3, 3)
+
+
 def augment_batch(
     xb: torch.Tensor,
     lb: torch.Tensor,
     time_warp: float = 0.0,
     noise_std: float = 0.0,
     scale_jitter: float = 0.0,
+    rot_aug_deg: float = 0.0,
+    rot_slices: list[tuple[int, int]] | None = None,
+    vb: torch.Tensor | None = None,
+    mean_t: torch.Tensor | None = None,
+    std_t: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Augmentasi sekuens saat training untuk meningkatkan generalisasi antar-signer (tempo & skala).
+    """Augmentasi sekuens saat training untuk meningkatkan generalisasi antar-signer & sudut kamera.
+    - rot_aug_deg: rotasi 3D acak (yaw/pitch/roll) pada blok koordinat 3D (x,y,z) dalam ruang mentah.
     - time_warp: variasi kecepatan gerakan (mis. 0.2 -> resampling panjang antara 0.8x s.d. 1.2x, maks 30 frame).
     - scale_jitter: skala amplitudo fitur ringan per sampel (mis. 0.05 -> 0.95x s.d. 1.05x).
     - noise_std: Gaussian noise ringan pada frame valid.
@@ -469,21 +575,33 @@ def augment_batch(
     out_x = xb
     out_l = lb
 
+    if rot_aug_deg > 0.0 and rot_slices and mean_t is not None and std_t is not None:
+        out_x = out_x.clone()
+        R_T = _sample_rotation_matrices_3d(B, rot_aug_deg, device).transpose(1, 2)  # (B, 3, 3)
+        for s_idx, e_idx in rot_slices:
+            seg = out_x[:, :, s_idx:e_idx]
+            m_seg = mean_t[s_idx:e_idx]
+            sd_seg = std_t[s_idx:e_idx]
+            v_seg = vb[:, :, s_idx:e_idx] if vb is not None else (seg != 0)
+            raw = (seg * sd_seg + m_seg).reshape(B, T_len, -1, 3)
+            rot = torch.matmul(raw, R_T.unsqueeze(1)).reshape(B, T_len, -1)
+            seg_new = ((rot - m_seg) / sd_seg) * v_seg.float()
+            out_x[:, :, s_idx:e_idx] = seg_new
+
     if time_warp > 0.0:
-        new_x = torch.zeros_like(xb)
+        new_x = torch.zeros_like(out_x)
         new_l = lb.clone()
         factors = torch.empty(B, device=device).uniform_(1.0 - time_warp, 1.0 + time_warp)
         for i in range(B):
             L = int(lb[i].item())
             if L <= 2:
-                new_x[i, :L] = xb[i, :L]
+                new_x[i, :L] = out_x[i, :L]
                 continue
             L_new = max(4, min(T_len, int(round(L * float(factors[i].item())))))
             if L_new == L:
-                new_x[i, :L] = xb[i, :L]
+                new_x[i, :L] = out_x[i, :L]
             else:
-                # Linear interpolation pada dimensi waktu (1, F, L) -> (1, F, L_new)
-                seq = xb[i, :L].transpose(0, 1).unsqueeze(0)
+                seq = out_x[i, :L].transpose(0, 1).unsqueeze(0)
                 warped = torch.nn.functional.interpolate(seq, size=L_new, mode="linear", align_corners=True)
                 new_x[i, :L_new] = warped.squeeze(0).transpose(0, 1)
                 new_l[i] = L_new
@@ -499,10 +617,32 @@ def augment_batch(
     return out_x, out_l
 
 
-def train_fold(args, Xin, hp_dim, lips_dim, lengths, y, tr, va, te, n_classes, device, log, fold_id=None, history_rows=None):
+def train_fold(
+    args,
+    Xin,
+    hp_dim,
+    lips_dim,
+    lengths,
+    y,
+    tr,
+    va,
+    te,
+    n_classes,
+    device,
+    log,
+    fold_id=None,
+    history_rows=None,
+    valid_all=None,
+    mean_arr=None,
+    std_arr=None,
+    rot_slices=None,
+):
     X = torch.from_numpy(Xin).to(device)
     L = torch.from_numpy(lengths).to(device)
     Y = torch.from_numpy(y).to(device)
+    V = torch.from_numpy(valid_all).to(device) if (args.rot_aug_deg > 0.0 and valid_all is not None) else None
+    mean_t = torch.from_numpy(mean_arr).to(device) if (args.rot_aug_deg > 0.0 and mean_arr is not None) else None
+    std_t = torch.from_numpy(std_arr).to(device) if (args.rot_aug_deg > 0.0 and std_arr is not None) else None
 
     model = MultimodalBiLSTMAttn(
         hp_dim=hp_dim,
@@ -542,8 +682,19 @@ def train_fold(args, Xin, hp_dim, lips_dim, lengths, y, tr, va, te, n_classes, d
             b = torch.from_numpy(perm[i : i + args.batch_size]).to(device)
             xb = X[b]
             lb = L[b]
-            if args.time_warp > 0.0 or args.noise_std > 0.0 or args.scale_jitter > 0.0:
-                xb, lb = augment_batch(xb, lb, args.time_warp, args.noise_std, args.scale_jitter)
+            if args.rot_aug_deg > 0.0 or args.time_warp > 0.0 or args.noise_std > 0.0 or args.scale_jitter > 0.0:
+                xb, lb = augment_batch(
+                    xb,
+                    lb,
+                    time_warp=args.time_warp,
+                    noise_std=args.noise_std,
+                    scale_jitter=args.scale_jitter,
+                    rot_aug_deg=args.rot_aug_deg,
+                    rot_slices=rot_slices,
+                    vb=V[b] if V is not None else None,
+                    mean_t=mean_t,
+                    std_t=std_t,
+                )
             # Opsional modality dropout: sesekali nolkan seluruh cabang bibir saat training
             if args.lips_mod_drop > 0.0 and lips_dim > 0:
                 keep = (torch.rand(xb.size(0), 1, 1, device=device) >= args.lips_mod_drop).float()
@@ -619,6 +770,8 @@ def main() -> None:
     ap.add_argument("--no-z", action="store_true", help="Pakai x,y saja (tanpa z) untuk hands+pose.")
     ap.add_argument("--add-velocity", action="store_true", help="Tambahkan fitur velocity pada hands+pose.")
     ap.add_argument("--add-hand-local", action="store_true", help="Tambahkan bentuk jari lokal relatif pergelangan tangan.")
+    ap.add_argument("--add-hand-angles", action="store_true", help="Tambahkan 68 fitur sudut sendi & jarak 3D invarian rotasi kamera.")
+    ap.add_argument("--rot-aug-deg", type=float, default=0.0, help="Augmentasi rotasi 3D (yaw/pitch/roll, derajat) saat train (mis. 15 atau 20).")
     ap.add_argument("--use-conv", action="store_true", help="Tambahkan blok residual Conv1D (k=3) sebelum BiLSTM (mode gated).")
     ap.add_argument("--time-warp", type=float, default=0.0, help="Augmentasi kecepatan temporal saat train (mis. 0.2).")
     ap.add_argument("--noise-std", type=float, default=0.0, help="Gaussian noise saat train (mis. 0.02).")
@@ -657,28 +810,49 @@ def main() -> None:
     folds = args.folds if args.folds is not None and len(args.folds) else folds_all
 
     X_hp, valid_hp = extract_hands_pose(
-        d, use_z=use_z, add_velocity=args.add_velocity, add_hand_local=args.add_hand_local
+        d,
+        use_z=use_z,
+        add_velocity=args.add_velocity,
+        add_hand_local=args.add_hand_local,
+        add_hand_angles=args.add_hand_angles,
     )
     X_l, valid_l = extract_lips(d, args.meta, lips_mode=args.lips_mode, use_z=use_z)
     X_all = np.concatenate([X_hp, X_l], axis=-1)
     valid_all = np.concatenate([valid_hp, valid_l], axis=-1)
+
+    # Tentukan slice kolom koordinat 3D (x,y,z) yang dirotasi saat --rot-aug-deg > 0
+    rot_slices: list[tuple[int, int]] = []
+    if use_z:
+        base_dim = len(HP_POINTS) * 3  # 147
+        rot_slices.append((0, base_dim))
+        cur = base_dim
+        if args.add_hand_local:
+            rot_slices.append((cur, cur + 120))
+            cur += 120
+        if args.add_hand_angles:
+            cur += 68  # invarian rotasi 3D -> tidak perlu dirotasi
+        if args.add_velocity:
+            rot_slices.append((cur, cur + base_dim))
+            cur += base_dim
 
     hp_dim = X_hp.shape[-1]
     lips_dim = X_l.shape[-1]
     run_name = args.run_name or (
         f"mm_hpl_{args.lips_mode}_{args.fusion}"
         f"{'_vel' if args.add_velocity else ''}"
+        f"{'_ang' if args.add_hand_angles else ''}"
         f"_{'mean' if args.no_attention else 'att'}_s{args.seed}"
     )
 
     print(
         f"Run: {run_name} | data {X_all.shape[0]} video | fitur: hands+pose={hp_dim}, lips({args.lips_mode})={lips_dim} "
-        f"(total={X_all.shape[-1]}) | fusion={args.fusion} | attn={not args.no_attention} | fold={folds}"
+        f"(total={X_all.shape[-1]}) | fusion={args.fusion} | attn={not args.no_attention} "
+        f"| hand_angles={args.add_hand_angles} | rot_aug={args.rot_aug_deg}deg | fold={folds}"
     )
 
     if args.check_data:
         for f in folds:
-            tr, va, te, Xs, miss = prepare_fold(d, X_all, valid_all, f, args.seed, n_classes)
+            tr, va, te, Xs, miss, _, _ = prepare_fold(d, X_all, valid_all, f, args.seed, n_classes)
             pad_ok = bool((Xs[~d["frame_mask"].astype(bool)] == 0).all())
             miss_ok = bool((Xs[~valid_all] == 0).all())
             print(
@@ -712,14 +886,15 @@ def main() -> None:
 
     for f in folds:
         set_seed(args.seed + f)
-        tr, va, te, Xs, miss = prepare_fold(d, X_all, valid_all, f, args.seed, n_classes)
+        tr, va, te, Xs, miss, mean_arr, std_arr = prepare_fold(d, X_all, valid_all, f, args.seed, n_classes)
         print(f"\n=== Fold {f} | train {len(tr)} | val {len(va)} | test {len(te)} ===")
         if miss:
             print(f"  PERINGATAN: kelas tidak ada di train/val: {[names[c] for c in miss]}")
 
         model, tprob, talpha, tgate, best = train_fold(
             args, Xs.astype(np.float32), hp_dim, lips_dim, lengths, y, tr, va, te, n_classes, device, print,
-            fold_id=f, history_rows=history_rows
+            fold_id=f, history_rows=history_rows,
+            valid_all=valid_all, mean_arr=mean_arr, std_arr=std_arr, rot_slices=rot_slices,
         )
         tpred = tprob.argmax(1)
         torch.save(model.state_dict(), out / "models" / f"fold{f}.pt")

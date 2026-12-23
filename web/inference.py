@@ -41,6 +41,7 @@ from train_multimodal_attention import (
     HP_POINTS,
     KEY_LIP_LANDMARKS,
     MultimodalBiLSTMAttn,
+    compute_hand_angles_3d,
     compute_temporal_velocity,
 )
 
@@ -70,10 +71,12 @@ TASK_SPECS: dict[str, dict[str, Any]] = {
     },
     "alphabet": {
         "label": "Alfabet SIBI",
-        "default_model": "alphabet_d01_dup",
+        "default_model": "alphabet_d01_ang_rot15",
         "bundles": [
             ARTIFACTS_DIR / "alphabet_d01_dup_bundle.pt",
             ARTIFACTS_DIR / "alphabet_a00_pad_bundle.pt",
+            ARTIFACTS_DIR / "alphabet_d01_ang_bundle.pt",
+            ARTIFACTS_DIR / "alphabet_d01_ang_rot15_bundle.pt",
         ],
     },
     "number": {
@@ -154,6 +157,7 @@ def _extract_features_single(
     use_z = not cfg.get("no_z", False)
     add_velocity = bool(cfg.get("add_velocity", True))
     add_hand_local = bool(cfg.get("add_hand_local", True))
+    add_hand_angles = bool(cfg.get("add_hand_angles", False))
     lips_mode = cfg.get("lips_mode", "geo")
 
     N = 1
@@ -186,6 +190,16 @@ def _extract_features_single(
             rel *= rel_v
             parts_x.append(rel)
             parts_v.append(rel_v)
+
+    if add_hand_angles:
+        for comp_idx, (s, e) in enumerate([(0, 21), (21, 42)]):
+            h = P_all[:, :, s:e, :]
+            hm = det_mask[:, :, comp_idx].astype(bool) & fmb
+            ang = compute_hand_angles_3d(h)
+            ang_v = np.repeat(hm[..., None], ang.shape[-1], axis=-1)
+            ang *= ang_v
+            parts_x.append(ang)
+            parts_v.append(ang_v)
 
     if add_velocity:
         vel, vel_valid = compute_temporal_velocity(X_hp, valid)

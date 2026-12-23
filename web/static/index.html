@@ -1076,7 +1076,7 @@
     const MODEL_ORDER_BY_TASK = {
       kata: ['d01_dup', 'a00_pad', 'd01_aug', 'd01_aug_reg'],
       affix: ['affix_d01_dup', 'affix_a00_pad', 'affix_af03_conv', 'affix_af05_reg'],
-      alphabet: ['alphabet_d01_dup', 'alphabet_a00_pad'],
+      alphabet: ['alphabet_d01_dup', 'alphabet_a00_pad', 'alphabet_d01_ang', 'alphabet_d01_ang_rot15'],
       number: ['number_d01_dup', 'number_a00_pad'],
     };
     const MODEL_STYLE_CLS = ['model-a', 'model-b', 'model-c', 'model-d'];
@@ -1091,6 +1091,8 @@
       affix_af05_reg: 'AF05',
       alphabet_d01_dup: 'D01',
       alphabet_a00_pad: 'A00',
+      alphabet_d01_ang: 'ANG',
+      alphabet_d01_ang_rot15: 'ANG+R15',
       number_d01_dup: 'D01',
       number_a00_pad: 'A00',
     };
@@ -1164,6 +1166,9 @@
       buildModelCardsHTML('rt-compare-cards', tm.models);
       buildModelCardsHTML('up-compare-cards', tm.models);
       updateCommitSelect(tm.models);
+      if (tm.default_model && [...$('rt-commit-src').options].some((o) => o.value === tm.default_model)) {
+        $('rt-commit-src').value = tm.default_model;
+      }
 
       $('rt-agree-bar').classList.remove('agree', 'disagree');
       $('rt-agree-main').textContent = `Mode aktif: ${ui.unit} (${tm.n_classes} kelas)`;
