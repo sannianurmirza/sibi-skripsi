@@ -10,21 +10,33 @@ __pycache__/
 data/
 features/
 features_affix/
+features_affix_untrimmed/
 features_alphabet/
+features_alphabet_untrimmed/
 features_number/
+features_number_untrimmed/
 output_frame_norm/
 output_affix/
 output_alphabet/
 output_number/
 results/
 results_affix/
+results_affix_untrimmed/
 results_alphabet/
+results_alphabet_old*/
+results_alphabet_untrimmed/
 results_number/
+results_number_old*/
+results_number_untrimmed/
 
 # Dokumen skripsi / file sementara / arsip dataset
 *.pdf
 *.docx
 *.zip
+alphabet-*/
+number-*/
+deploy/nginx/bin/
+deploy/nginx/certs/
 .DS_Store
 Thumbs.db
 *.log

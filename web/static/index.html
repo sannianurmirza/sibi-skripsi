@@ -203,13 +203,11 @@
       gap: 8px;
     }
 
-    /* Camera Stage (1:1 persegi agar rasio X/Y identik dengan dataset 800x800..1000x1000) */
+    /* Camera Stage (tampilan 4:3 lebar; input ke model di-letterbox 1:1 di belakang layar agar rasio X/Y identik dengan dataset) */
     .stage {
       position: relative;
       width: 100%;
-      max-width: 480px;
-      margin: 0 auto;
-      aspect-ratio: 1 / 1;
+      aspect-ratio: 4 / 3;
       background: #020617;
       border-radius: 12px;
       overflow: hidden;
@@ -881,6 +879,12 @@
           </div>
 
           <div class="settings-grid">
+            <div class="field" style="grid-column: 1 / -1;">
+              <label for="rt-camera-select">Pilih Kamera (Webcam)</label>
+              <select id="rt-camera-select">
+                <option value="">Otomatis (Kamera Default Browser)</option>
+              </select>
+            </div>
             <div class="field">
               <label for="rt-mode">Mode Deteksi Real-Time</label>
               <select id="rt-mode">
@@ -1307,8 +1311,8 @@
 
     function drawOverlay(overlay) {
       const canvas = $('rt-overlay');
-      const w = 384;
-      const h = 384;
+      const w = 480;
+      const h = 360;
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -1319,7 +1323,9 @@
       if (!$('chk-skeleton').checked || !overlay) return;
 
       const flipX = $('chk-flip-model').checked;
+      // Input 384x384 berisi gambar 4:3 (384x288) dengan padding hitam atas-bawah 48px (0.125..0.875)
       const toX = (nx) => (flipX ? (1 - nx) * w : nx * w);
+      const toY = (ny) => ((ny - 0.125) / 0.75) * h;
 
       const drawPointsAndLines = (pts, conns, color, r = 3) => {
         if (!pts) return;
@@ -1328,15 +1334,15 @@
         for (const [a, b] of conns) {
           if (pts[a] && pts[b]) {
             ctx.beginPath();
-            ctx.moveTo(toX(pts[a][0]), pts[a][1] * h);
-            ctx.lineTo(toX(pts[b][0]), pts[b][1] * h);
+            ctx.moveTo(toX(pts[a][0]), toY(pts[a][1]));
+            ctx.lineTo(toX(pts[b][0]), toY(pts[b][1]));
             ctx.stroke();
           }
         }
         ctx.fillStyle = color;
         for (const p of pts) {
           ctx.beginPath();
-          ctx.arc(toX(p[0]), p[1] * h, r, 0, Math.PI * 2);
+          ctx.arc(toX(p[0]), toY(p[1]), r, 0, Math.PI * 2);
           ctx.fill();
         }
       };
@@ -1348,7 +1354,7 @@
         ctx.fillStyle = '#fb7185';
         for (const p of overlay.lips) {
           ctx.beginPath();
-          ctx.arc(toX(p[0]), p[1] * h, 2.5, 0, Math.PI * 2);
+          ctx.arc(toX(p[0]), toY(p[1]), 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -1384,13 +1390,23 @@
 
       const cap = $('capture-canvas');
       const ctx = cap.getContext('2d');
-      // Center-crop 1:1 persegi agar rasio X/Y 100% sama dengan dataset (800x800..1000x1000)
+      // Ambil crop 4:3 (persis seperti tampilan object-fit:cover di layar) lalu letterbox 1:1 (384x288 + padding 48px atas-bawah)
+      // agar bahu/tangan tetap lega DAN rasio X/Y ke MediaPipe 100% tanpa distorsi seperti dataset persegi.
       const vw = video.videoWidth || 640;
       const vh = video.videoHeight || 480;
-      const side = Math.min(vw, vh);
-      const sx = Math.floor((vw - side) / 2);
-      const sy = Math.floor((vh - side) / 2);
-      ctx.drawImage(video, sx, sy, side, side, 0, 0, cap.width, cap.height);
+      const targetRatio = 4 / 3;
+      const srcRatio = vw / vh;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (srcRatio > targetRatio) {
+        sw = vh * targetRatio;
+        sx = (vw - sw) / 2;
+      } else if (srcRatio < targetRatio) {
+        sh = vw / targetRatio;
+        sy = (vh - sh) / 2;
+      }
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, cap.width, cap.height);
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 48, 384, 288);
 
       waitingReply = true;
       lastSendTime = now;
@@ -1441,16 +1457,43 @@
       $('rt-fps').textContent = `FPS: ${frameTimes.length}`;
     }
 
+    async function refreshCameraList(activeDeviceId = null) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cams = devices.filter((d) => d.kind === 'videoinput');
+        const sel = $('rt-camera-select');
+        const prev = activeDeviceId || sel.value;
+        sel.innerHTML = '<option value="">Otomatis (Kamera Default Browser)</option>' +
+          cams.map((c, i) => `<option value="${c.deviceId}">${c.label || ('Kamera ' + (i + 1))}</option>`).join('');
+        if (prev && cams.some((c) => c.deviceId === prev)) {
+          sel.value = prev;
+        }
+      } catch (_) {}
+    }
+
     async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Browser memblokir akses kamera (pastikan halaman dibuka lewat https:// atau http://127.0.0.1:8000).');
+        return;
+      }
+      const chosenId = $('rt-camera-select').value;
+      const videoConstraints = chosenId
+        ? { deviceId: { exact: chosenId }, width: { ideal: 640 }, height: { ideal: 480 } }
+        : { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' };
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+          video: videoConstraints,
           audio: false,
         });
       } catch (err) {
         alert('Gagal mengakses webcam: ' + err.message);
         return;
       }
+
+      const activeTrack = mediaStream.getVideoTracks()[0];
+      const activeId = activeTrack?.getSettings?.().deviceId || chosenId;
+      refreshCameraList(activeId);
 
       const video = $('rt-video');
       video.srcObject = mediaStream;
@@ -1539,6 +1582,12 @@
     });
     $('rt-mode').addEventListener('change', sendConfig);
     $('rt-commit-src').addEventListener('change', sendConfig);
+    $('rt-camera-select').addEventListener('change', async () => {
+      if (isRunning) {
+        stopCamera();
+        await startCamera();
+      }
+    });
     $('chk-flip-model').addEventListener('change', sendConfig);
     $('rt-thresh').addEventListener('input', () => {
       $('rt-thresh-val').textContent = $('rt-thresh').value + '%';
@@ -1791,6 +1840,7 @@
     }
 
     renderChartsTab();
+    refreshCameraList();
     init();
   </script>
 </body>
