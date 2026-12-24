@@ -77,6 +77,16 @@ DEFAULT_MODELS = [
         "short_desc": "Augmentasi ringan + dropout 0.35 + wd 3e-4 (bs=64) — test tertinggi tuning",
         "short_mode": "duplicate",
     },
+    {
+        "key": "kata_d01_ang_rot15",
+        "task": "kata",
+        "results_root": "results",
+        "run_path": "D01_kata_ang_rot15_s2024",
+        "run_name": "D01_kata_ang_rot15_s2024",
+        "display_name": "Kata M11 + Dup + Angles + Rot15 (s2024)",
+        "short_desc": "Model D Kata terbaik 5-seed (Sudut 3D + Rotasi ±15°) — Pooled Acc 97.45%, Mean 5-seed 96.86%, Gap 2.71 pp",
+        "short_mode": "duplicate",
+    },
     # --- IMBUHAN / AFFIX SIBI (18 Kelas, 3.946 video penuh + trim awalan/akhiran) ---
     {
         "key": "affix_d01_dup",
@@ -199,6 +209,16 @@ DEFAULT_MODELS = [
         "display_name": "Number M11 + Zero-Pad (A00_s999)",
         "short_desc": "Pembanding Zero-Pad terbaik Number (8.359 video trimmed) — Pooled Acc 94.96%",
         "short_mode": "pad",
+    },
+    {
+        "key": "number_d01_ang_rot15",
+        "task": "number",
+        "results_root": "results_number",
+        "run_path": "D01_number_ang_rot15_s42",
+        "run_name": "D01_number_ang_rot15_s42",
+        "display_name": "Number M11 + Dup + Angles + Rot15 (s42)",
+        "short_desc": "Model D Number terbaik 5-seed (Sudut 3D + Rotasi ±15°) — Pooled Acc 96.49%, Mean 5-seed 96.09%, Gap 2.77 pp",
+        "short_mode": "duplicate",
     },
 ]
 

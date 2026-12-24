@@ -51,12 +51,13 @@ DEFAULT_BUNDLES = [
     ARTIFACTS_DIR / "a00_pad_bundle.pt",
     ARTIFACTS_DIR / "d01_aug_bundle.pt",
     ARTIFACTS_DIR / "d01_aug_reg_bundle.pt",
+    ARTIFACTS_DIR / "kata_d01_ang_rot15_bundle.pt",
 ]
 
 TASK_SPECS: dict[str, dict[str, Any]] = {
     "kata": {
         "label": "Kata SIBI",
-        "default_model": "d01_dup",
+        "default_model": "kata_d01_ang_rot15",
         "bundles": DEFAULT_BUNDLES,
     },
     "affix": {
@@ -81,10 +82,11 @@ TASK_SPECS: dict[str, dict[str, Any]] = {
     },
     "number": {
         "label": "Angka / Number SIBI",
-        "default_model": "number_d01_dup",
+        "default_model": "number_d01_ang_rot15",
         "bundles": [
             ARTIFACTS_DIR / "number_d01_dup_bundle.pt",
             ARTIFACTS_DIR / "number_a00_pad_bundle.pt",
+            ARTIFACTS_DIR / "number_d01_ang_rot15_bundle.pt",
         ],
     },
 }

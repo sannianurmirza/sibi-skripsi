@@ -1,0 +1,232 @@
+{
+  "n_seeds": 5,
+  "seeds": [
+    7,
+    42,
+    99,
+    123,
+    2024
+  ],
+  "n_videos": 3104,
+  "n_classes": 29,
+  "best_run_model_d": {
+    "run_name": "D01_kata_ang_rot15_s2024",
+    "seed": 2024,
+    "pooled_acc": 97.4548969072165,
+    "pooled_f1": 97.45375830206652
+  },
+  "global_5seed": {
+    "model_d": {
+      "acc_mean": 96.86211340206187,
+      "acc_sd": 0.6744721516379312,
+      "acc_ci95": [
+        96.02464561358201,
+        97.69958119054172
+      ],
+      "f1_mean": 96.86740915694702,
+      "f1_sd": 0.6678610649028457,
+      "f1_ci95": [
+        96.03815011685514,
+        97.6966681970389
+      ],
+      "short_mean": 95.38167938931298,
+      "short_sd": 0.8334911374779592,
+      "long_mean": 97.61673151750973,
+      "long_sd": 0.7131750145240788,
+      "gap_train_test_mean": 2.7115815854122305,
+      "gap_train_val_mean": 1.5450161336400243,
+      "val_loss_mean": 0.12906825872713718,
+      "ece_mean": 0.026992141872106773
+    },
+    "base_dup": {
+      "acc_mean": 96.5270618556701,
+      "acc_sd": 0.512130815210932,
+      "acc_ci95": [
+        95.89116746005195,
+        97.16295625128825
+      ],
+      "f1_mean": 96.54603437314229,
+      "f1_sd": 0.5089494754582133,
+      "ece_mean": 0.02920292629908348
+    },
+    "base_pad": {
+      "acc_mean": 96.18556701030927,
+      "acc_sd": 0.4616073997314919,
+      "acc_ci95": [
+        95.61240572075822,
+        96.75872829986032
+      ],
+      "ece_mean": 0.02789482713782603
+    },
+    "paired_5seed_vs_dup": {
+      "delta_acc": 0.335051546391756,
+      "delta_acc_sd": 0.7144511664428713,
+      "shapiro_delta": {
+        "W": 0.9510426541050422,
+        "p": 0.7446353407520194
+      },
+      "cohens_d": 0.46896353750798625,
+      "ttest_t": 1.0486343488366294,
+      "ttest_p": 0.3535253078031379,
+      "wilcoxon_p": 0.3125,
+      "wins_model_d": 4,
+      "delta_short": 1.4694656488549611,
+      "ttest_short_p": 0.07197331683657422,
+      "delta_long": -0.24319066147860155,
+      "ttest_long_p": 0.4952122594770108,
+      "levene_p": 0.6559173903992461
+    },
+    "paired_5seed_vs_pad": {
+      "delta_acc": 0.676546391752575,
+      "cohens_d": 0.6307415572509116,
+      "ttest_t": 1.4103809982471138,
+      "ttest_p": 0.23124509142977237,
+      "wilcoxon_p": 0.3125,
+      "wins_model_d": 4
+    },
+    "paired_25fold_vs_dup": {
+      "delta_acc_mean": 0.2732662076737826,
+      "delta_acc_sd": 1.7624909828931692,
+      "boot_ci95": [
+        -0.4311051892393583,
+        0.938618688640908
+      ],
+      "shapiro_delta": {
+        "W": 0.9527416403062935,
+        "p": 0.2887889869924842
+      },
+      "wins_model_d": 15,
+      "cohens_d": 0.15504545006250817,
+      "ttest_t": 0.7752272503125409,
+      "ttest_p": 0.44577705609971785,
+      "wilcoxon_p": 0.31042175157965923
+    }
+  },
+  "ensemble_5seed": {
+    "model_d_mv_acc": 98.29252577319588,
+    "model_d_mv_f1": 98.29294935726156,
+    "model_d_mv_boot_ci95": [
+      97.841,
+      98.744
+    ],
+    "base_dup_mv_acc": 97.68041237113401,
+    "base_pad_mv_acc": 97.42268041237114,
+    "mcnemar_mv_vs_dup": {
+      "a_win": 37,
+      "b_win": 18,
+      "n_disc": 55,
+      "chi2_cc": 5.890909090909091,
+      "p_exact": 0.014453833533827728
+    },
+    "mcnemar_mv_vs_pad": {
+      "a_win": 47,
+      "b_win": 20,
+      "n_disc": 67,
+      "chi2_cc": 10.08955223880597,
+      "p_exact": 0.0013071686857635996
+    }
+  },
+  "signer_22_paired": {
+    "model_d_mean": 96.95151161336265,
+    "model_d_boot_ci95_across_signers": [
+      95.94169468534612,
+      97.92830423619614
+    ],
+    "delta_vs_dup_mean": 0.40508708275293065,
+    "delta_vs_dup_sd": 1.695492525008223,
+    "delta_vs_dup_boot_ci95": [
+      -0.2710663578606575,
+      1.1461785694340678
+    ],
+    "shapiro_delta": {
+      "W": 0.9856271941952458,
+      "p": 0.979747396964798
+    },
+    "wins_model_d": 12,
+    "cohens_d": 0.23892000511825673,
+    "ttest_t": 1.120634157343766,
+    "ttest_p": 0.2750961668729021,
+    "wilcoxon_p": 0.33915541347158473
+  },
+  "per_class_29": {
+    "delta_f1_mean": 0.3213747838047312,
+    "wins_model_d": 17,
+    "ttest_t": 1.5316320612194234,
+    "ttest_p": 0.1368348436497717,
+    "wilcoxon_p": 0.21324460953474045,
+    "total_err_5seed_base_dup": 539,
+    "total_err_5seed_model_d": 487,
+    "key_pairs": [
+      {
+        "pair": "dapat <-> sekarang",
+        "base_dup_5seed": 60,
+        "model_d_5seed": 43,
+        "delta_err": -17,
+        "pct_change": -28.33
+      },
+      {
+        "pair": "guru <-> nama",
+        "base_dup_5seed": 42,
+        "model_d_5seed": 10,
+        "delta_err": -32,
+        "pct_change": -76.19
+      },
+      {
+        "pair": "apa <-> selamat",
+        "base_dup_5seed": 27,
+        "model_d_5seed": 29,
+        "delta_err": 2,
+        "pct_change": 7.41
+      },
+      {
+        "pair": "pagi <-> siang",
+        "base_dup_5seed": 26,
+        "model_d_5seed": 18,
+        "delta_err": -8,
+        "pct_change": -30.77
+      },
+      {
+        "pair": "beli <-> lihat",
+        "base_dup_5seed": 25,
+        "model_d_5seed": 24,
+        "delta_err": -1,
+        "pct_change": -4.0
+      },
+      {
+        "pair": "ibu <-> pagi",
+        "base_dup_5seed": 20,
+        "model_d_5seed": 26,
+        "delta_err": 6,
+        "pct_change": 30.0
+      },
+      {
+        "pair": "beli <-> dapat",
+        "base_dup_5seed": 17,
+        "model_d_5seed": 18,
+        "delta_err": 1,
+        "pct_change": 5.88
+      },
+      {
+        "pair": "pagi <-> pak",
+        "base_dup_5seed": 17,
+        "model_d_5seed": 15,
+        "delta_err": -2,
+        "pct_change": -11.76
+      },
+      {
+        "pair": "jadwal <-> kamu",
+        "base_dup_5seed": 14,
+        "model_d_5seed": 23,
+        "delta_err": 9,
+        "pct_change": 64.29
+      },
+      {
+        "pair": "masak <-> olahraga",
+        "base_dup_5seed": 14,
+        "model_d_5seed": 8,
+        "delta_err": -6,
+        "pct_change": -42.86
+      }
+    ]
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "n_seeds": 5,
+  "seeds": [
+    7,
+    42,
+    123,
+    999,
+    2024
+  ],
+  "n_videos": 8359,
+  "n_classes": 41,
+  "benchmark_ho_2025": 91.48,
+  "best_run_model_d": {
+    "run_name": "D01_number_ang_rot15_s42",
+    "seed": 42,
+    "pooled_acc": 96.49479602823304,
+    "pooled_f1": 96.36204975697295
+  },
+  "global_5seed": {
+    "model_d": {
+      "acc_mean": 96.09044144036368,
+      "acc_sd": 0.6350282571974958,
+      "acc_ci95": [
+        95.30194971555946,
+        96.8789331651679
+      ],
+      "f1_mean": 95.97542574381876,
+      "f1_sd": 0.6185910874538267,
+      "f1_ci95": [
+        95.20734346091763,
+        96.7435080267199
+      ],
+      "short_mean": 94.14571244358478,
+      "short_sd": 1.3838764165144128,
+      "long_mean": 96.53349001175089,
+      "long_sd": 0.5109438052563423,
+      "gap_train_test_mean": 2.770714053017548,
+      "gap_train_val_mean": 1.4863222035506651,
+      "val_loss_mean": 0.18632088996441057,
+      "ece_mean": 0.012934694695785015,
+      "vs_ho2025": {
+        "delta": 4.610441440363672,
+        "t": 16.234333433337284,
+        "p": 8.423777799854714e-05
+      }
+    },
+    "base_dup": {
+      "acc_mean": 94.8271324321091,
+      "acc_sd": 0.31567767722595375,
+      "acc_ci95": [
+        94.43516682526104,
+        95.21909803895716
+      ],
+      "f1_mean": 94.72204624002777,
+      "f1_sd": 0.32758294171729474,
+      "gap_train_test_mean": 4.712367457535348,
+      "val_loss_mean": 0.2404961727570488
+    },
+    "base_pad": {
+      "acc_mean": 94.32946524703911,
+      "acc_sd": 0.4423941162124742,
+      "acc_ci95": [
+        93.7801603999209,
+        94.87877009415732
+      ],
+      "gap_train_test_mean": 4.824218219199016,
+      "val_loss_mean": 0.23822544616909064
+    },
+    "paired_5seed_vs_dup": {
+      "delta_acc": 1.2633090082545806,
+      "delta_acc_sd": 0.5242400733662741,
+      "shapiro_delta": {
+        "W": 0.9852550600474023,
+        "p": 0.9606067597472808
+      },
+      "cohens_d": 2.409790995454742,
+      "ttest_t": 5.38845647740369,
+      "ttest_p": 0.0057361665935406056,
+      "wilcoxon_p": 0.0625,
+      "wins_model_d": 5,
+      "delta_short": 1.9084461637653107,
+      "ttest_short_p": 0.06694112802783009,
+      "delta_long": 1.1163337250293721,
+      "ttest_long_p": 0.0020724055129378717,
+      "levene_p": 0.6763490571045314
+    },
+    "paired_5seed_vs_pad": {
+      "delta_acc": 1.7609761933245607,
+      "cohens_d": 3.2942109088665084,
+      "ttest_t": 7.366079524446877,
+      "ttest_p": 0.0018098551727630606,
+      "wilcoxon_p": 0.0625,
+      "wins_model_d": 5
+    },
+    "paired_25fold_vs_dup": {
+      "delta_acc_mean": 1.2482000503485722,
+      "delta_acc_sd": 2.0756309696939343,
+      "boot_ci95": [
+        0.4180927561859583,
+        2.0130424211295828
+      ],
+      "shapiro_delta": {
+        "W": 0.9712393292836721,
+        "p": 0.6766269474603905
+      },
+      "wins_model_d": 18,
+      "cohens_d": 0.6013593305232995,
+      "ttest_t": 3.0067966526164973,
+      "ttest_p": 0.006106292813311941,
+      "wilcoxon_p": 0.007435768936334256
+    }
+  },
+  "ensemble_5seed": {
+    "model_d_mv_acc": 96.9493958607489,
+    "model_d_mv_f1": 96.85598691923386,
+    "model_d_mv_boot_ci95": [
+      96.567,
+      97.308
+    ],
+    "model_d_mv_vs_ho2025_binom_p": 1.7996791317985008e-92,
+    "base_dup_mv_acc": 95.81289627945927,
+    "base_pad_mv_acc": 96.05215934920444,
+    "mcnemar_mv_vs_dup": {
+      "a_win": 139,
+      "b_win": 44,
+      "n_disc": 183,
+      "chi2_cc": 48.28415300546448,
+      "p_exact": 1.1204830967101095e-12
+    },
+    "mcnemar_mv_vs_pad": {
+      "a_win": 126,
+      "b_win": 51,
+      "n_disc": 177,
+      "chi2_cc": 30.937853107344633,
+      "p_exact": 1.6420148695754863e-08
+    }
+  },
+  "signer_22_paired": {
+    "model_d_mean": 96.14437770381518,
+    "model_d_boot_ci95_across_signers": [
+      94.46984183711638,
+      97.60622863961125
+    ],
+    "delta_vs_dup_mean": 1.3032485883963896,
+    "delta_vs_dup_sd": 3.2881064299025513,
+    "delta_vs_dup_boot_ci95": [
+      0.13301300092646978,
+      2.7859078631144456
+    ],
+    "shapiro_delta": {
+      "W": 0.7594114683989271,
+      "p": 0.00012367094707193226
+    },
+    "wins_model_d": 14,
+    "cohens_d": 0.39635231285229827,
+    "ttest_t": 1.859057134644886,
+    "ttest_p": 0.07708988244779609,
+    "wilcoxon_p": 0.15597057342529297
+  },
+  "per_class_41": {
+    "delta_f1_mean": 1.253379503790998,
+    "wins_model_d": 33,
+    "ttest_t": 5.296765403777007,
+    "ttest_p": 4.579474385024481e-06,
+    "wilcoxon_p": 4.5153337850933895e-06,
+    "total_err_5seed_base_dup": 2162,
+    "total_err_5seed_model_d": 1634,
+    "key_pairs": [
+      {
+        "pair": "13 <-> 16",
+        "base_dup_5seed": 144,
+        "model_d_5seed": 127,
+        "delta_err": -17,
+        "pct_change": -11.81
+      },
+      {
+        "pair": "jutaan <-> ribuan",
+        "base_dup_5seed": 117,
+        "model_d_5seed": 113,
+        "delta_err": -4,
+        "pct_change": -3.42
+      },
+      {
+        "pair": "20 <-> 30",
+        "base_dup_5seed": 109,
+        "model_d_5seed": 94,
+        "delta_err": -15,
+        "pct_change": -13.76
+      },
+      {
+        "pair": "30 <-> 60",
+        "base_dup_5seed": 109,
+        "model_d_5seed": 106,
+        "delta_err": -3,
+        "pct_change": -2.75
+      },
+      {
+        "pair": "14 <-> 15",
+        "base_dup_5seed": 98,
+        "model_d_5seed": 73,
+        "delta_err": -25,
+        "pct_change": -25.51
+      },
+      {
+        "pair": "12 <-> 2",
+        "base_dup_5seed": 80,
+        "model_d_5seed": 23,
+        "delta_err": -57,
+        "pct_change": -71.25
+      },
+      {
+        "pair": "17 <-> 18",
+        "base_dup_5seed": 74,
+        "model_d_5seed": 52,
+        "delta_err": -22,
+        "pct_change": -29.73
+      },
+      {
+        "pair": "60 <-> 70",
+        "base_dup_5seed": 70,
+        "model_d_5seed": 65,
+        "delta_err": -5,
+        "pct_change": -7.14
+      },
+      {
+        "pair": "ratusan <-> ribuan",
+        "base_dup_5seed": 64,
+        "model_d_5seed": 50,
+        "delta_err": -14,
+        "pct_change": -21.88
+      },
+      {
+        "pair": "3 <-> 6",
+        "base_dup_5seed": 61,
+        "model_d_5seed": 72,
+        "delta_err": 11,
+        "pct_change": 18.03
+      }
+    ]
+  }
+}

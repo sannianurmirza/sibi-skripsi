@@ -475,6 +475,7 @@
     .model-card.model-b { border-top: 3px solid var(--accent-b); }
     .model-card.model-c { border-top: 3px solid var(--green); }
     .model-card.model-d { border-top: 3px solid var(--amber); }
+    .model-card.model-e { border-top: 3px solid var(--rose); }
 
     .model-head {
       display: flex;
@@ -522,6 +523,7 @@
     .model-b .pred-word { color: var(--accent-b); }
     .model-c .pred-word { color: var(--green); }
     .model-d .pred-word { color: var(--amber); }
+    .model-e .pred-word { color: var(--rose); }
 
     .pred-meta {
       margin-top: 4px;
@@ -571,6 +573,7 @@
     .model-b .topk-fill { background: var(--accent-b); }
     .model-c .topk-fill { background: var(--green); }
     .model-d .topk-fill { background: var(--amber); }
+    .model-e .topk-fill { background: var(--rose); }
 
     .topk-pct {
       text-align: right;
@@ -611,6 +614,7 @@
     .model-b .attn-bar { background: rgba(167, 139, 250, 0.85); }
     .model-c .attn-bar { background: rgba(52, 211, 153, 0.85); }
     .model-d .attn-bar { background: rgba(251, 191, 36, 0.85); }
+    .model-e .attn-bar { background: rgba(251, 113, 133, 0.85); }
 
     /* Transcript */
     .transcript-box {
@@ -930,7 +934,7 @@
         <!-- Hasil Perbandingan Real-Time -->
         <div class="card">
           <div class="card-title">
-            <span>Hasil Perbandingan Semua Model (2×2)</span>
+            <span>Hasil Perbandingan Semua Model</span>
             <span class="muted-hint" id="rt-pred-meta">Menunggu isyarat...</span>
           </div>
 
@@ -1081,17 +1085,18 @@
     });
 
     const MODEL_ORDER_BY_TASK = {
-      kata: ['d01_dup', 'a00_pad', 'd01_aug', 'd01_aug_reg'],
+      kata: ['d01_dup', 'a00_pad', 'd01_aug', 'd01_aug_reg', 'kata_d01_ang_rot15'],
       affix: ['affix_d01_dup', 'affix_a00_pad', 'affix_d01_ang', 'affix_d01_ang_rot15'],
       alphabet: ['alphabet_d01_dup', 'alphabet_a00_pad', 'alphabet_d01_ang', 'alphabet_d01_ang_rot15'],
-      number: ['number_d01_dup', 'number_a00_pad'],
+      number: ['number_d01_dup', 'number_a00_pad', 'number_d01_ang_rot15'],
     };
-    const MODEL_STYLE_CLS = ['model-a', 'model-b', 'model-c', 'model-d'];
+    const MODEL_STYLE_CLS = ['model-a', 'model-b', 'model-c', 'model-d', 'model-e'];
     const MODEL_SHORT_TAG = {
       d01_dup: 'D01',
       a00_pad: 'A00',
       d01_aug: 'HP07',
       d01_aug_reg: 'HP08',
+      kata_d01_ang_rot15: 'ANG+R15',
       affix_d01_dup: 'D01',
       affix_a00_pad: 'A00',
       affix_d01_ang: 'ANG',
@@ -1102,6 +1107,7 @@
       alphabet_d01_ang_rot15: 'ANG+R15',
       number_d01_dup: 'D01',
       number_a00_pad: 'A00',
+      number_d01_ang_rot15: 'ANG+R15',
     };
     const TASK_UI_META = {
       kata: { unit: 'Kata SIBI', noun: 'kata', short: 'Kata' },
@@ -1137,7 +1143,7 @@
       const sel = $('rt-commit-src');
       const keys = activeModelKeys(modelsMeta);
       const map = Object.fromEntries((modelsMeta || []).map((m) => [m.model_key, m]));
-      const letters = ['A', 'B', 'C', 'D'];
+      const letters = ['A', 'B', 'C', 'D', 'E'];
       const n = keys.length;
       const opts = keys.map((k, idx) => {
         const m = map[k];
@@ -1784,11 +1790,87 @@
 
     let chartViewMode = 'side_by_side';
     const statsCache = {};
+    const modelDStatsCache = {};
+    const MODEL_D_STATS_FILE = {
+      kata: '/static/stats/laporan_statistik_kata_model_d_5seed.json',
+      affix: '/static/stats/laporan_statistik_affix_model_d_5seed.json',
+      alphabet: '/static/stats/laporan_statistik_model_d_5seed.json',
+      number: '/static/stats/laporan_statistik_number_model_d_5seed.json',
+    };
 
     function fmtP(p) {
       if (p == null || Number.isNaN(p)) return '—';
       if (p < 0.0001) return p.toExponential(2);
       return p.toFixed(4);
+    }
+
+    function buildModelDStatsCardHtml(taskKey, md) {
+      const g = md.global_5seed || {};
+      const d = g.model_d || {};
+      const bd = g.base_dup || {};
+      const p5 = g.paired_5seed_vs_dup || {};
+      const p25 = g.paired_25fold_vs_dup || {};
+      const ens = md.ensemble_5seed || {};
+      const sig = md.signer_22_paired || {};
+      const best = md.best_run_model_d || {};
+      const gapBase = bd.gap_train_test_mean != null ? `${bd.gap_train_test_mean.toFixed(2)} → ` : '';
+      const valLossBase = bd.val_loss_mean != null ? `${bd.val_loss_mean.toFixed(4)} → ` : '';
+      const hoLine = d.vs_ho2025
+        ? `<div style="font-size:0.78rem;color:var(--muted);">vs Ho 2025 (${md.benchmark_ho_2025}%): <b style="color:var(--green);">${d.vs_ho2025.delta >= 0 ? '+' : ''}${d.vs_ho2025.delta.toFixed(2)} pp</b> (p=${fmtP(d.vs_ho2025.p)})</div>`
+        : (d.vs_ho2026 ? `<div style="font-size:0.78rem;color:var(--muted);">vs Ho 2026 (${md.benchmark_ho_2026}%): <b style="color:var(--green);">${d.vs_ho2026.delta >= 0 ? '+' : ''}${d.vs_ho2026.delta.toFixed(2)} pp</b> (p=${fmtP(d.vs_ho2026.p)})</div>` : '');
+      return `
+        <div class="chart-card wide" style="gap:12px;border-color:rgba(251,191,36,0.45);">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>Ringkasan Uji Statistik 5-Seed Model D (HandAngles 3D + Rot15) — ${taskKey.toUpperCase()} (${md.n_classes} Kelas · ${md.n_videos.toLocaleString('id-ID')} Video)</span>
+            <span class="badge ok">Best: ${best.run_name || '—'} (${best.pooled_acc ? best.pooled_acc.toFixed(2) : '—'}%)</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">MODEL D vs BASELINE DUP (5-SEED)</div>
+              <div style="font-size:0.9rem;margin-top:4px;"><span style="color:var(--amber);font-weight:700;">Model D:</span> <b>${d.acc_mean.toFixed(2)}% ± ${d.acc_sd.toFixed(2)}</b> <span style="font-size:0.76rem;color:var(--muted);">(F1 ${d.f1_mean.toFixed(2)}%)</span></div>
+              <div style="font-size:0.86rem;"><span style="color:var(--accent-a);font-weight:700;">Base Dup:</span> <b>${bd.acc_mean.toFixed(2)}% ± ${bd.acc_sd.toFixed(2)}</b></div>
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Δ 5-seed: <b style="color:var(--green);">${p5.delta_acc >= 0 ? '+' : ''}${p5.delta_acc.toFixed(2)} pp</b> (${p5.wins_model_d}/5 menang, p=${fmtP(p5.ttest_p)})</div>
+              <div style="font-size:0.78rem;color:var(--muted);">Δ 25-fold: ${p25.delta_acc_mean >= 0 ? '+' : ''}${p25.delta_acc_mean.toFixed(2)} pp (${p25.wins_model_d}/25, p=${fmtP(p25.ttest_p)})</div>
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">ENSEMBLE 5-SEED &amp; BENCHMARK</div>
+              <div style="font-size:0.9rem;margin-top:4px;">Model D MV: <b style="color:var(--green);">${ens.model_d_mv_acc.toFixed(2)}%</b> · Base MV: <b>${ens.base_dup_mv_acc.toFixed(2)}%</b></div>
+              <div style="font-size:0.8rem;color:var(--muted);">McNemar vs Dup: p=${fmtP(ens.mcnemar_mv_vs_dup?.p_exact)}</div>
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">N&lt;30: <b>${d.short_mean.toFixed(2)}%</b> (${p5.delta_short >= 0 ? '+' : ''}${p5.delta_short.toFixed(2)} pp) · N≥30: <b>${d.long_mean.toFixed(2)}%</b></div>
+              ${hoLine}
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">OVERFITTING &amp; GENERALISASI</div>
+              <div style="font-size:0.84rem;margin-top:4px;">Gap Train–Test: <b style="color:var(--green);">${gapBase}${d.gap_train_test_mean.toFixed(2)} pp</b></div>
+              <div style="font-size:0.82rem;">Gap Train–Val: <b>${d.gap_train_val_mean.toFixed(2)} pp</b></div>
+              <div style="font-size:0.82rem;">Val Loss: <b>${valLossBase}${d.val_loss_mean.toFixed(4)}</b></div>
+              <div style="font-size:0.8rem;color:var(--muted);">ECE (10-bin): <b>${d.ece_mean.toFixed(4)}</b></div>
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+              <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">SIGNER (22) &amp; DURASI PENDEK</div>
+              <div style="font-size:0.84rem;margin-top:4px;">22 Signer Mean: <b>${sig.model_d_mean.toFixed(2)}%</b></div>
+              <div style="font-size:0.8rem;color:var(--muted);">Boot 95% CI: [${sig.model_d_boot_ci95_across_signers[0].toFixed(2)}%, ${sig.model_d_boot_ci95_across_signers[1].toFixed(2)}%]</div>
+              <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">Δ Signer vs Dup: <b>${sig.delta_vs_dup_mean >= 0 ? '+' : ''}${sig.delta_vs_dup_mean.toFixed(2)} pp</b> (${sig.wins_model_d}/22 menang)</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function loadModelDStats(taskKey) {
+      if (taskKey in modelDStatsCache) return modelDStatsCache[taskKey];
+      const url = MODEL_D_STATS_FILE[taskKey];
+      if (!url) { modelDStatsCache[taskKey] = null; return null; }
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) { modelDStatsCache[taskKey] = null; return null; }
+        const data = await res.json();
+        modelDStatsCache[taskKey] = data;
+        return data;
+      } catch {
+        modelDStatsCache[taskKey] = null;
+        return null;
+      }
     }
 
     function buildStatsCardHtml(st) {
@@ -1863,10 +1945,16 @@
       const titleEl = $('charts-title');
       if (titleEl) titleEl.textContent = spec.heading;
 
-      const statsData = await loadTaskStats(taskNow);
+      const [statsData, modelDData] = await Promise.all([
+        loadTaskStats(taskNow),
+        loadModelDStats(taskNow),
+      ]);
       if (currentTask !== taskNow) return;
 
       let html = '';
+      if (modelDData) {
+        html += buildModelDStatsCardHtml(taskNow, modelDData);
+      }
       if (statsData) {
         html += buildStatsCardHtml(statsData);
       }
