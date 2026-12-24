@@ -61,12 +61,12 @@ TASK_SPECS: dict[str, dict[str, Any]] = {
     },
     "affix": {
         "label": "Imbuhan / Affix SIBI",
-        "default_model": "affix_d01_dup",
+        "default_model": "affix_d01_ang_rot15",
         "bundles": [
             ARTIFACTS_DIR / "affix_d01_dup_bundle.pt",
             ARTIFACTS_DIR / "affix_a00_pad_bundle.pt",
-            ARTIFACTS_DIR / "affix_af03_conv_bundle.pt",
-            ARTIFACTS_DIR / "affix_af05_reg_bundle.pt",
+            ARTIFACTS_DIR / "affix_d01_ang_bundle.pt",
+            ARTIFACTS_DIR / "affix_d01_ang_rot15_bundle.pt",
         ],
     },
     "alphabet": {
