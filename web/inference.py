@@ -469,6 +469,7 @@ class DualModelEngine:
         self,
         raw_vecs: list[np.ndarray],
         comp_masks: list[np.ndarray],
+        max_gap: int = 3,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, float]]:
         """Normalisasi deret landmark mentah (panjang N bebas) -> (X_norm, det_mask, frame_mask, quality)."""
         n_raw = len(raw_vecs)
@@ -493,7 +494,7 @@ class DualModelEngine:
             fm[0, :n_raw] = 1
             L_valid = n_raw
 
-        X_interp, interp_mask = interpolate_short_gaps(X, comp, fm, max_gap=3)
+        X_interp, interp_mask = interpolate_short_gaps(X, comp, fm, max_gap=max_gap)
         det_eff = np.clip(comp + interp_mask, 0, 1).astype(np.uint8)
         X_norm, det_mask, n_failed = spatial_normalize(X_interp, det_eff, fm)
 
@@ -517,11 +518,12 @@ class DualModelEngine:
         comp_masks: list[np.ndarray],
         top_k: int = 3,
         task: str = "kata",
+        max_gap: int = 3,
     ) -> dict[str, Any]:
         if task not in self.tasks:
             raise ValueError(f"Mode tugas tidak tersedia: {task}. Tersedia: {list(self.tasks.keys())}")
         t0 = time.perf_counter()
-        X_norm, det_mask, fm, quality = self.preprocess_sequence(raw_vecs, comp_masks)
+        X_norm, det_mask, fm, quality = self.preprocess_sequence(raw_vecs, comp_masks, max_gap=max_gap)
 
         results: dict[str, Any] = {}
         for key, ens in self.tasks[task].items():
@@ -604,20 +606,36 @@ class DualModelEngine:
         return out
 
 
+TRACKING_PROFILES: dict[str, dict[str, Any]] = {
+    "standard": {
+        "min_det": 0.50,
+        "min_track": 0.50,
+        "preroll": 4,
+        "max_gap": 3,
+        "drop_grace": 0,
+    },
+    "enhanced": {
+        "min_det": 0.40,
+        "min_track": 0.35,
+        "preroll": 6,
+        "max_gap": 5,
+        "drop_grace": 3,
+    },
+}
+
+
 class RealtimeSession:
     """Sesi real-time per koneksi WebSocket dengan MediaPipe Holistic stateful + 2 mode deteksi."""
 
-    def __init__(self, engine: DualModelEngine):
-        import mediapipe as mp
-
+    def __init__(self, engine: DualModelEngine, tracking_profile: str = "standard"):
         self.engine = engine
-        self.holistic = mp.solutions.holistic.Holistic(
-            static_image_mode=False,
-            model_complexity=1,
-            smooth_landmarks=True,
-            min_detection_confidence=0.5,
-            min_tracking_confidence=0.5,
-        )
+        self.tracking_profile: str = tracking_profile if tracking_profile in TRACKING_PROFILES else "standard"
+        self.holistic = None
+        self.max_gap: int = 3
+        self.drop_grace: int = 0
+        self.drop_streak: int = 0
+        self.preroll: deque[tuple[np.ndarray, np.ndarray]] = deque(maxlen=4)
+        self._apply_tracking_profile(self.tracking_profile)
 
         # Konfigurasi yang bisa diubah dinamis dari UI
         self.task: str = "kata"  # 'kata' (29 kelas) atau 'affix' (18 kelas)
@@ -632,7 +650,6 @@ class RealtimeSession:
         self.end_patience_frames = 8
         self.motion_start_thresh = 0.0055
         self.motion_stop_thresh = 0.0032
-        self.preroll: deque[tuple[np.ndarray, np.ndarray]] = deque(maxlen=4)
         self.segment_vecs: list[np.ndarray] = []
         self.segment_comps: list[np.ndarray] = []
         self.state: str = "idle"  # idle | recording | cooldown | manual_recording
@@ -661,7 +678,33 @@ class RealtimeSession:
         self.prev_hand_xy: np.ndarray | None = None
         self.last_prediction: dict[str, Any] | None = None
 
+    def _apply_tracking_profile(self, profile: str) -> None:
+        import mediapipe as mp
+
+        if self.holistic is not None:
+            try:
+                self.holistic.close()
+            except Exception:
+                pass
+        p = TRACKING_PROFILES[profile]
+        self.tracking_profile = profile
+        self.max_gap = int(p["max_gap"])
+        self.drop_grace = int(p["drop_grace"])
+        self.drop_streak = 0
+        self.preroll = deque(maxlen=int(p["preroll"]))
+        self.holistic = mp.solutions.holistic.Holistic(
+            static_image_mode=False,
+            model_complexity=1,
+            smooth_landmarks=True,
+            min_detection_confidence=float(p["min_det"]),
+            min_tracking_confidence=float(p["min_track"]),
+        )
+
     def update_config(self, cfg: dict[str, Any]) -> None:
+        if "tracking_profile" in cfg and cfg["tracking_profile"] in TRACKING_PROFILES:
+            if cfg["tracking_profile"] != self.tracking_profile:
+                self._apply_tracking_profile(cfg["tracking_profile"])
+                self.reset_buffers()
         if "task" in cfg and cfg["task"] in self.engine.tasks:
             if cfg["task"] != self.task:
                 self.task = cfg["task"]
@@ -700,6 +743,7 @@ class RealtimeSession:
         self.still_frames = 0
         self.active_streak = 0
         self.cooldown_frames = 0
+        self.drop_streak = 0
         self.win_vecs.clear()
         self.win_comps.clear()
         self.frame_counter = 0
@@ -722,8 +766,11 @@ class RealtimeSession:
         if comp[1] == 1:
             pts.append(vec[63:126].reshape(21, 3)[:, :2])
         if not pts:
-            self.prev_hand_xy = None
+            self.drop_streak += 1
+            if self.drop_streak > self.drop_grace:
+                self.prev_hand_xy = None
             return 0.0
+        self.drop_streak = 0
 
         cur = np.zeros((42, 2), dtype=np.float32)
         mask = np.zeros(42, dtype=bool)
@@ -803,7 +850,9 @@ class RealtimeSession:
             buffer_len = len(self.manual_vecs)
             buffer_target = self.manual_target_frames
             if buffer_len >= self.manual_target_frames:
-                prediction = self.engine.predict_both(self.manual_vecs, self.manual_comps, top_k=3, task=self.task)
+                prediction = self.engine.predict_both(
+                    self.manual_vecs, self.manual_comps, top_k=3, task=self.task, max_gap=self.max_gap
+                )
                 self.last_prediction = prediction
                 committed_word, committed_conf = self._pick_committed_word(prediction)
                 self.manual_active = False
@@ -832,7 +881,11 @@ class RealtimeSession:
             elif self.state == "recording":
                 self.segment_vecs.append(vec)
                 self.segment_comps.append(comp)
-                if (not any_hand) or (motion < self.motion_stop_thresh):
+                if not any_hand:
+                    # Pada profil 'enhanced', kedipan drop <= drop_grace frame tidak langsung dianggap berhenti
+                    if self.drop_streak > self.drop_grace:
+                        self.still_frames += 1
+                elif motion < self.motion_stop_thresh:
                     self.still_frames += 1
                 else:
                     self.still_frames = 0
@@ -847,7 +900,9 @@ class RealtimeSession:
                     seg_v = self.segment_vecs[:end_idx]
                     seg_c = self.segment_comps[:end_idx]
                     if len(seg_v) >= self.min_segment_frames:
-                        prediction = self.engine.predict_both(seg_v, seg_c, top_k=3, task=self.task)
+                        prediction = self.engine.predict_both(
+                            seg_v, seg_c, top_k=3, task=self.task, max_gap=self.max_gap
+                        )
                         self.last_prediction = prediction
                         committed_word, committed_conf = self._pick_committed_word(prediction)
                     self.segment_vecs.clear()
@@ -879,7 +934,9 @@ class RealtimeSession:
                 else:
                     self.state = "detecting"
                     if self.frame_counter % self.stride == 0:
-                        prediction = self.engine.predict_both(list(self.win_vecs), list(self.win_comps), top_k=3, task=self.task)
+                        prediction = self.engine.predict_both(
+                            list(self.win_vecs), list(self.win_comps), top_k=3, task=self.task, max_gap=self.max_gap
+                        )
                         self.last_prediction = prediction
                         cand_word, cand_conf = self._pick_committed_word(prediction)
                         if cand_word is not None:

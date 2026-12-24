@@ -137,6 +137,7 @@ async def ws_realtime(websocket: WebSocket):
                             "conf_threshold": session.conf_threshold,
                             "mirror": session.mirror,
                             "commit_source": session.commit_source,
+                            "tracking_profile": session.tracking_profile,
                         }
                     )
                 elif mtype == "reset":

@@ -904,6 +904,13 @@
               </select>
             </div>
             <div class="field" style="grid-column: 1 / -1;">
+              <label for="rt-tracking-profile">Profil Tracking Kamera (Bandingkan Lama vs Baru)</label>
+              <select id="rt-tracking-profile">
+                <option value="enhanced">Stabil / Sensitif (Baru · 512px, conf 0.40/0.35, gap 5, preroll 6)</option>
+                <option value="standard">Standar (Pengaturan Lama · 384px, conf 0.50/0.50, gap 3, preroll 4)</option>
+              </select>
+            </div>
+            <div class="field" style="grid-column: 1 / -1;">
               <label for="rt-thresh">Ambang Keyakinan (Threshold): <strong id="rt-thresh-val">65%</strong></label>
               <input type="range" id="rt-thresh" min="40" max="95" step="5" value="65" />
             </div>
@@ -1374,6 +1381,7 @@
         conf_threshold: Number($('rt-thresh').value) / 100,
         mirror: $('chk-flip-model').checked,
         commit_source: $('rt-commit-src').value,
+        tracking_profile: $('rt-tracking-profile').value,
       }));
     }
 
@@ -1394,8 +1402,17 @@
       }
 
       const cap = $('capture-canvas');
+      const isEnhanced = $('rt-tracking-profile').value === 'enhanced';
+      const targetSize = isEnhanced ? 512 : 384;
+      if (cap.width !== targetSize || cap.height !== targetSize) {
+        cap.width = targetSize;
+        cap.height = targetSize;
+      }
+      const padY = Math.round(targetSize * 0.125); // 64px (512) atau 48px (384)
+      const drawH = Math.round(targetSize * 0.75); // 384px (512) atau 288px (384)
+      const jpegQ = isEnhanced ? 0.85 : 0.72;
       const ctx = cap.getContext('2d');
-      // Ambil crop 4:3 (persis seperti tampilan object-fit:cover di layar) lalu letterbox 1:1 (384x288 + padding 48px atas-bawah)
+      // Ambil crop 4:3 (persis seperti tampilan object-fit:cover di layar) lalu letterbox 1:1
       // agar bahu/tangan tetap lega DAN rasio X/Y ke MediaPipe 100% tanpa distorsi seperti dataset persegi.
       const vw = video.videoWidth || 640;
       const vh = video.videoHeight || 480;
@@ -1411,7 +1428,7 @@
       }
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, cap.width, cap.height);
-      ctx.drawImage(video, sx, sy, sw, sh, 0, 48, 384, 288);
+      ctx.drawImage(video, sx, sy, sw, sh, 0, padY, targetSize, drawH);
 
       waitingReply = true;
       lastSendTime = now;
@@ -1427,7 +1444,7 @@
             waitingReply = false;
           }
         });
-      }, 'image/jpeg', 0.72);
+      }, 'image/jpeg', jpegQ);
     }
 
     function updateStateHUD(msg) {
@@ -1587,6 +1604,7 @@
     });
     $('rt-mode').addEventListener('change', sendConfig);
     $('rt-commit-src').addEventListener('change', sendConfig);
+    $('rt-tracking-profile').addEventListener('change', sendConfig);
     $('rt-camera-select').addEventListener('change', async () => {
       if (isRunning) {
         stopCamera();
